@@ -6,7 +6,9 @@ Dowolna liczba kont Gmail. Nic nie jest wysyłane ani kasowane bez Twojej zgody 
 
 ## Instalacja
 
-**Najprościej, przez Claude'a:** pobierz to repo (przycisk Code, Download ZIP), rozpakuj, otwórz terminal Claude'a w swoim vaulcie i napisz: *"Zainstaluj wtyczkę Poczta Gmail z tego folderu, instrukcja w pliku `_instaluj-przez-claude.md`"*.
+**Jednym kliknięciem, przez BRAT:** zainstaluj w Obsidianie wtyczkę *BRAT* (Ustawienia, Wtyczki społeczności, Przeglądaj, wyszukaj "BRAT"). W jej ustawieniach kliknij *Add beta plugin* i wklej `notprobonofoto/poczta-gmail-obsidian`. BRAT pobierze wtyczkę, a ona sama dociągnie pliki pomocnicze i szablony. Włącz ją w Wtyczkach społeczności, resztę (konto Google) opisuje [`_jak-zainstalowac.md`](_jak-zainstalowac.md) i instrukcja PDF z wydania.
+
+**Przez Claude'a:** pobierz to repo (przycisk Code, Download ZIP), rozpakuj, otwórz terminal Claude'a w swoim vaulcie i napisz: *"Zainstaluj wtyczkę Poczta Gmail z tego folderu, instrukcja w pliku `_instaluj-przez-claude.md`"*.
 
 **Ręcznie:** skopiuj `main.js`, `gmail.js`, `cli.js`, `szablon.js`, `styles.css`, `manifest.json` i folder `szablony-ogolne/` do `<twój vault>/.obsidian/plugins/poczta-gmail/`, włącz wtyczkę w Ustawieniach, Wtyczki społeczności. Pełny opis, razem z zakładaniem własnego projektu Google (ok. 10 minut), jest w [`_jak-zainstalowac.md`](_jak-zainstalowac.md).
 

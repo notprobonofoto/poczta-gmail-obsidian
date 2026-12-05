@@ -364,8 +364,42 @@ class WidokNowejWiadomosci extends ItemView {
   }
 }
 
+// Instalacja przez BRAT pobiera tylko main.js, manifest.json i styles.css. Resztę (gmail.js, cli.js, szablon.js, szablony-ogolne/)
+// wtyczka dociąga sama z tego samego wydania na GitHubie (plik dodatki.json) i odświeża po każdej zmianie wersji.
+const REPO_WTYCZKI = "notprobonofoto/poczta-gmail-obsidian";
+function pobierzTekst(url, ile = 0) {
+  return new Promise((ok, err) => {
+    if (ile > 6) return err(new Error("za dużo przekierowań"));
+    require("https").get(url, { headers: { "User-Agent": "poczta-gmail-obsidian" } }, (r) => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); return ok(pobierzTekst(new URL(r.headers.location, url).href, ile + 1)); }
+      if (r.statusCode !== 200) { r.resume(); return err(new Error("HTTP " + r.statusCode)); }
+      const cz = []; r.on("data", (c) => cz.push(c)); r.on("end", () => ok(Buffer.concat(cz).toString("utf8")));
+    }).on("error", err);
+  });
+}
+async function dociagnijDodatki(kat, wersja) {
+  const znacznik = path.join(kat, "dodatki-wersja.txt");
+  let jest = ""; try { jest = fs.readFileSync(znacznik, "utf8").trim(); } catch { /* pierwsza instalacja */ }
+  if (jest === wersja && fs.existsSync(path.join(kat, "gmail.js"))) return false;
+  const dane = JSON.parse(await pobierzTekst("https://github.com/" + REPO_WTYCZKI + "/releases/download/" + wersja + "/dodatki.json"));
+  for (const [rel, b64] of Object.entries(dane)) {
+    if (rel.includes("..")) continue;
+    const cel = path.join(kat, rel);
+    fs.mkdirSync(path.dirname(cel), { recursive: true });
+    fs.writeFileSync(cel, Buffer.from(b64, "base64"));
+  }
+  fs.writeFileSync(znacznik, wersja);
+  return true;
+}
+
 class Poczta extends Plugin {
   async onload() {
+    try {
+      const kat0 = path.join(this.app.vault.adapter.getBasePath(), this.manifest.dir);
+      if (await dociagnijDodatki(kat0, this.manifest.version)) new Notice("Poczta Gmail: pobrano pliki pomocnicze wtyczki.");
+    } catch (e) {
+      if (!fs.existsSync(path.join(this.app.vault.adapter.getBasePath(), this.manifest.dir, "gmail.js"))) { new Notice("Poczta Gmail: nie udało się pobrać plików pomocniczych (" + e.message + "). Sprawdź internet i włącz wtyczkę ponownie.", 15000); return; }
+    }
     const modul = { exports: {} };
     new Function("require", "module", "exports", fs.readFileSync(path.join(this.app.vault.adapter.getBasePath(), this.manifest.dir, "gmail.js"), "utf8"))(require, modul, modul.exports);
     this.gm = modul.exports;
