@@ -176,7 +176,10 @@ class WidokNowejWiadomosci extends ItemView {
     const selK = wiersz("Z konta").createEl("select", { cls: "dropdown" });
     for (const k of w.konta) selK.createEl("option", { text: k.opis.etykieta + " (" + k.opis.email + ")", value: k.id });
     if (this.opcje.konto && w.konta.some((k) => k.id === this.opcje.konto)) selK.value = this.opcje.konto;
-    const selS = wiersz("Szablon").createEl("select", { cls: "dropdown" });
+    const rSz = wiersz("Szablon");
+    const bTog = rSz.createEl("button", { cls: "pg-przelacznik" });
+    const selS = rSz.createEl("select", { cls: "dropdown" });
+    let szablonWl = !this.opcje.zwykly && !!sz && Object.keys(marki).length > 0, ostatniaMarka = "";   // przełącznik: szablon włączony (domyślnie) albo zwykły mail
     const doP = wiersz("Do").createEl("input", { type: "text", attr: { placeholder: "adres@domena.pl (kilka po przecinku)" } });
     const dwP = wiersz("DW").createEl("input", { type: "text", attr: { placeholder: "kopia (opcjonalnie)" } });
     const temP = wiersz("Temat").createEl("input", { type: "text", attr: { placeholder: "puste = Claude wymyśli temat" } });
@@ -234,8 +237,8 @@ class WidokNowejWiadomosci extends ItemView {
     bez.createSpan({ text: " Wyślij od razu po ułożeniu, bez podglądu i kontroli" });
     cbBez.addEventListener("change", async () => { w.ust.nowaBezKontroli = cbBez.checked; await w.zapiszUst(); etykietaUloz(); });
     const lek = forma.createEl("label", { cls: "pg-nowa-bez", attr: { title: "Mail bez grafik, kafelków i stopki z logo: wygląda jak zwykła wiadomość od człowieka. Skrzynki (Gmail, WP) rzadziej wrzucają takie maile do Ofert. Gwarancji nie ma." } });
-    const cbLekki = lek.createEl("input", { type: "checkbox" }); cbLekki.checked = w.ust.nowaLekki !== false;
-    lek.createSpan({ text: " Prosty wygląd (bez grafik, rzadziej trafia do Ofert)" });
+    const cbLekki = lek.createEl("input", { type: "checkbox" }); cbLekki.checked = w.ust.nowaLekki === true;
+    lek.createSpan({ text: " Uproszczony szablon (bez grafik, rzadziej trafia do Ofert)" });
 
     forma.createDiv({ cls: "pg-dzial", text: "Treść (możesz ją swobodnie poprawić)" });
     const body = forma.createEl("textarea", { cls: "pg-odp-tekst pg-nowa-tresc", attr: { rows: "11", placeholder: "Tu pojawi się mail do poprawienia. Możesz też napisać go całkiem sam. Akapity oddziel pustą linią." } });
@@ -290,16 +293,29 @@ class WidokNowejWiadomosci extends ItemView {
 
     const pokazZalezne = () => { rEt.style.display = selS.value && !cbLekki.checked ? "" : "none"; bSzkic.style.display = selS.value ? "" : "none"; lek.style.display = selS.value ? "" : "none"; };
     cbLekki.addEventListener("change", async () => { w.ust.nowaLekki = cbLekki.checked; await w.zapiszUst(); pokazZalezne(); planuj(); });
+    const rysujPrzelacznik = () => {
+      bTog.setText(szablonWl ? "Szablon: włączony" : "Zwykły mail");
+      bTog.toggleClass("pg-przel-on", szablonWl);
+      bTog.setAttr("title", szablonWl ? "Kliknij, żeby pisać jako zwykły mail bez szablonu" : "Kliknij, żeby włączyć szablon z logo i podpisem");
+      selS.style.display = szablonWl ? "" : "none";
+    };
     const odswiezSzablony = () => {
       const k = w.konta.find((x) => x.id === selK.value);
-      selS.empty(); selS.createEl("option", { text: "Zwykły mail (bez szablonu)", value: "" });
+      selS.empty(); selS.createEl("option", { text: "(bez szablonu)", value: "" });
       for (const [n, m] of Object.entries(marki)) selS.createEl("option", { text: n + (m.styl ? " (" + m.styl + ", " + (m.kolor || "granat") + ")" : ""), value: n });
       const dom = sz && k ? sz.markaDlaKonta(k.opis.etykieta) : null;
-      selS.value = dom && !this.opcje.zwykly ? dom : "";
-      pokazZalezne(); planuj();
+      ostatniaMarka = dom || Object.keys(marki)[0] || "";
+      selS.value = szablonWl ? ostatniaMarka : "";
+      rysujPrzelacznik(); pokazZalezne(); planuj();
     };
+    bTog.addEventListener("click", () => {
+      if (!Object.keys(marki).length) { new Notice("Nie ma jeszcze żadnego szablonu. Dodaj go w szablony.json (instrukcja w paczce)."); return; }
+      if (szablonWl) { ostatniaMarka = selS.value || ostatniaMarka; szablonWl = false; selS.value = ""; }
+      else { szablonWl = true; selS.value = ostatniaMarka; }
+      rysujPrzelacznik(); pokazZalezne(); planuj();
+    });
     selK.addEventListener("change", odswiezSzablony);
-    selS.addEventListener("change", () => { pokazZalezne(); planuj(); });
+    selS.addEventListener("change", () => { ostatniaMarka = selS.value || ostatniaMarka; pokazZalezne(); planuj(); });
 
     const etykietaUloz = () => { bUloz.setText(body.value.trim() ? (cbBez.checked ? "Popraw i wyślij" : "Popraw według polecenia") : (cbBez.checked ? "Ułóż i wyślij" : "Ułóż maila")); };
     body.addEventListener("input", etykietaUloz);
