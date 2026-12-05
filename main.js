@@ -233,6 +233,9 @@ class WidokNowejWiadomosci extends ItemView {
     const cbBez = bez.createEl("input", { type: "checkbox" }); cbBez.checked = !!w.ust.nowaBezKontroli;
     bez.createSpan({ text: " Wyślij od razu po ułożeniu, bez podglądu i kontroli" });
     cbBez.addEventListener("change", async () => { w.ust.nowaBezKontroli = cbBez.checked; await w.zapiszUst(); etykietaUloz(); });
+    const lek = forma.createEl("label", { cls: "pg-nowa-bez", attr: { title: "Mail bez grafik, kafelków i stopki z logo: wygląda jak zwykła wiadomość od człowieka. Skrzynki (Gmail, WP) rzadziej wrzucają takie maile do Ofert. Gwarancji nie ma." } });
+    const cbLekki = lek.createEl("input", { type: "checkbox" }); cbLekki.checked = w.ust.nowaLekki !== false;
+    lek.createSpan({ text: " Prosty wygląd (bez grafik, rzadziej trafia do Ofert)" });
 
     forma.createDiv({ cls: "pg-dzial", text: "Treść (możesz ją swobodnie poprawić)" });
     const body = forma.createEl("textarea", { cls: "pg-odp-tekst pg-nowa-tresc", attr: { rows: "11", placeholder: "Tu pojawi się mail do poprawienia. Możesz też napisać go całkiem sam. Akapity oddziel pustą linią." } });
@@ -276,7 +279,7 @@ class WidokNowejWiadomosci extends ItemView {
     ramka.setAttr("sandbox", "");
     let tPodglad = null;
     const html = () => {
-      const opcje = { marka: selS.value, temat: temP.value || "(temat)", etykieta: etP.value.trim(), tresc: body.value.trim() || "(tu pojawi się treść maila)" };
+      const opcje = { marka: selS.value, temat: temP.value || "(temat)", etykieta: etP.value.trim(), tresc: body.value.trim() || "(tu pojawi się treść maila)", lekki: cbLekki.checked };
       if (selS.value && sz) { try { return sz.podgladHtml(opcje); } catch (e) { return "<p style='font:14px Arial;color:#b00'>Nie udało się wyrenderować szablonu: " + e.message + "</p>"; } }
       const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       return "<body style='font:15px/1.6 Arial,Helvetica,sans-serif;color:#222;padding:24px;max-width:680px;white-space:pre-wrap'><div style='color:#666;font-size:13px;margin-bottom:14px'>Temat: <b>" + esc(temP.value || "(brak)") + "</b></div>" + esc(body.value || "(tu pojawi się treść maila)") + "</body>";
@@ -285,7 +288,8 @@ class WidokNowejWiadomosci extends ItemView {
     const planuj = () => { clearTimeout(tPodglad); tPodglad = setTimeout(odswiezPodglad, 250); };
     for (const i of [temP, etP, body]) i.addEventListener("input", planuj);
 
-    const pokazZalezne = () => { rEt.style.display = selS.value ? "" : "none"; bSzkic.style.display = selS.value ? "" : "none"; };
+    const pokazZalezne = () => { rEt.style.display = selS.value && !cbLekki.checked ? "" : "none"; bSzkic.style.display = selS.value ? "" : "none"; lek.style.display = selS.value ? "" : "none"; };
+    cbLekki.addEventListener("change", async () => { w.ust.nowaLekki = cbLekki.checked; await w.zapiszUst(); pokazZalezne(); planuj(); });
     const odswiezSzablony = () => {
       const k = w.konta.find((x) => x.id === selK.value);
       selS.empty(); selS.createEl("option", { text: "Zwykły mail (bez szablonu)", value: "" });
@@ -311,7 +315,7 @@ class WidokNowejWiadomosci extends ItemView {
       zablokuj(true);
       try {
         if (selS.value) {
-          const opcje = Object.assign({ marka: selS.value, etykieta: etP.value.trim() }, d.o);
+          const opcje = Object.assign({ marka: selS.value, etykieta: etP.value.trim(), lekki: cbLekki.checked }, d.o);
           if (szkic) await sz.szkic(d.k, opcje); else await sz.wyslij(d.k, opcje);
         } else await d.k.wyslij(d.o);
         new Notice(szkic ? "Szkic zapisany w Roboczych (" + d.k.opis.etykieta + ")." : "Wysłano do " + d.o.do);

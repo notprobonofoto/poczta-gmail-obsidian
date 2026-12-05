@@ -72,7 +72,8 @@ function plikObrazu(p) { return path.isAbsolute(p) ? p : path.join(WIZ, p); }
 const typObrazu = (p) => ({ ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" }[path.extname(p).toLowerCase()] || "image/png");
 
 // Lista obrazków wbudowanych (cid) dla marki: { cid, typ, sciezka }
-function obrazkiMarki(m) {
+function obrazkiMarki(m, lekki) {
+  if (lekki) return [];
   if (!m.styl) return (m.obrazki || []).map((o) => ({ cid: o.cid, typ: o.typ, sciezka: path.join(m.katalog, o.plik) }));
   const lista = [];
   if (m.logo) lista.push({ cid: "logo", typ: typObrazu(m.logo), sciezka: plikObrazu(m.logo) });
@@ -147,8 +148,32 @@ function przeglad(kolor) {
   return wyj;
 }
 
-function html({ marka: nazwa, temat, etykieta, tresc, podsumowanie }) {
+
+// ---------- Tryb prosty ("lekki"): wygląda jak zwykły, osobisty mail, bez grafik i kafelków ----------
+// Skrzynki (Gmail: zakładka Oferty, WP Poczta: folder Oferty) sortują maile m.in. po reklamowym wyglądzie: banery, dużo obrazków,
+// kafelki z linkami, stopki z logo. Prosty mail z samym tekstem i podpisem tekstowym częściej trafia do zwykłej skrzynki.
+// Gwarancji nie ma, bo decyduje też filtr odbiorcy i jego historia (odpowiedź albo dodanie nadawcy do kontaktów pomaga najbardziej).
+function liniePodpisu(m) {
+  if (m.podpis) return String(m.podpis).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (m.styl) { const p = m.profil || {}; return [p.imie, [p.stanowisko, p.firma].filter(Boolean).join(", "), p.telefon, p.email, p.www].filter(Boolean); }
+  return [];
+}
+function linkujLinie(l) {
+  const t = esc(l);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l)) return '<a href="mailto:' + t + '" style="color:#1a0dab;text-decoration:none;">' + t + "</a>";
+  if (/^(\+?\d[\d\s-]{6,})$/.test(l)) return '<a href="tel:' + l.replace(/[^+\d]/g, "") + '" style="color:#222;text-decoration:none;">' + t + "</a>";
+  return t.replace(/((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s|]*)?)/gi, (w) => '<a href="' + (/^https?:/i.test(w) ? "" : "https://") + w + '" style="color:#1a0dab;text-decoration:none;">' + w + "</a>");
+}
+function htmlLekki(m, { tresc, podsumowanie }) {
+  const linie = liniePodpisu(m);
+  const podpis = linie.length ? '<div style="margin-top:22px;color:#444;"><div style="font-weight:bold;color:#222;">' + linkujLinie(linie[0]) + "</div>" + linie.slice(1).map((l) => "<div>" + linkujLinie(l) + "</div>").join("") + "</div>" : "";
+  const pods = podsumowanie ? '<p style="margin:0 0 14px 0;">' + esc(podsumowanie) + "</p>" : "";
+  return '<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"></head><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#222;">' + trescNaHtml(tresc || "").split("margin:0 0 16px 0;").join("margin:0 0 14px 0;") + pods + podpis + "</div></body></html>";
+}
+
+function html({ marka: nazwa, temat, etykieta, tresc, podsumowanie, lekki }) {
   const m = marka(nazwa);
+  if (lekki) return htmlLekki(m, { tresc, podsumowanie });
   if (m.styl) return htmlOgolny(m, { temat, etykieta, tresc, podsumowanie });
   let s =fs.readFileSync(path.join(m.katalog, "szablon.html"), "utf8");
   // opcjonalny blok podsumowania: bez treści znika razem z ramką
@@ -162,19 +187,19 @@ function html({ marka: nazwa, temat, etykieta, tresc, podsumowanie }) {
 function podgladHtml(opcje) {
   const m = marka(opcje.marka);
   let s = html(opcje);
-  for (const o of obrazkiMarki(m)) { try { s = s.split("cid:" + o.cid + '"').join("data:" + o.typ + ";base64," + fs.readFileSync(o.sciezka).toString("base64") + '"'); } catch { /* brak pliku obrazka */ } }
+  for (const o of obrazkiMarki(m, opcje.lekki)) { try { s = s.split("cid:" + o.cid + '"').join("data:" + o.typ + ";base64," + fs.readFileSync(o.sciezka).toString("base64") + '"'); } catch { /* brak pliku obrazka */ } }
   return s;
 }
 
 // Zwraca surową wiadomość (base64url) gotową dla Gmail API.
-function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, dw, temat, etykieta, tresc, podsumowanie, zalaczniki }) {
+function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, dw, temat, etykieta, tresc, podsumowanie, zalaczniki, lekki }) {
   const m = marka(nazwa);
   const gr = "pg" + Date.now().toString(36);
   const tekst = String(tresc || "").replace(/<[^>]+>/g, "") + (podsumowanie ? "\n\nPodsumowanie: " + podsumowanie : "") + "\n\n" + (m.podpis || (m.styl ? podpisOgolny(m) : "")) + "\n";
   const czesci = [];
   czesci.push("--" + gr + "-alt\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64(Buffer.from(tekst, "utf8")));
-  let rel = "--" + gr + "-rel\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64(Buffer.from(html({ marka: nazwa, temat, etykieta, tresc, podsumowanie }), "utf8")) + "\r\n";
-  for (const o of obrazkiMarki(m)) {
+  let rel = "--" + gr + "-rel\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64(Buffer.from(html({ marka: nazwa, temat, etykieta, tresc, podsumowanie, lekki }), "utf8")) + "\r\n";
+  for (const o of obrazkiMarki(m, lekki)) {
     const nazwaPliku = o.cid + path.extname(o.sciezka);
     rel += "--" + gr + "-rel\r\nContent-Type: " + o.typ + '; name="' + nazwaPliku + '"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <' + o.cid + '>\r\nContent-Disposition: inline; filename="' + nazwaPliku + '"\r\n\r\n' + b64(fs.readFileSync(o.sciezka)) + "\r\n";
   }

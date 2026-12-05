@@ -185,7 +185,7 @@ async function main() {
       if (!flagi.do || !flagi.temat || !flagi.tresc) koniec("Wymagane: --do adres --temat 'tekst' --tresc 'tekst (akapity po pustej linii)' [--marka nazwa z szablony.json] [--etykieta 'OFERTA'] [--podsumowanie 'tekst'] [--zalacznik 'a|b'] [--wyslij]");
       const nazwaMarki = typeof flagi.marka === "string" ? flagi.marka : sz.markaDlaKonta(k.opis.etykieta);
       if (!nazwaMarki) koniec("Podaj --marka. Dostępne szablony: " + (sz.nazwyMarek().join(", ") || "(brak, utwórz plik szablony.json)"));
-      const opcje = { marka: nazwaMarki, do: flagi.do, temat: flagi.temat, tresc: flagi.tresc, etykieta: typeof flagi.etykieta === "string" ? flagi.etykieta : "", podsumowanie: typeof flagi.podsumowanie === "string" ? flagi.podsumowanie : "" };
+      const opcje = { marka: nazwaMarki, do: flagi.do, temat: flagi.temat, tresc: flagi.tresc, etykieta: typeof flagi.etykieta === "string" ? flagi.etykieta : "", podsumowanie: typeof flagi.podsumowanie === "string" ? flagi.podsumowanie : "", lekki: !!flagi.lekki };
       if (typeof flagi.zalacznik === "string") opcje.zalaczniki = gm.zalacznikiZPlikow(flagi.zalacznik);
       if (flagi.wyslij) { const w = await sz.wyslij(k, opcje); console.log("Wysłano z szablonem z " + k.opis.email + " do " + flagi.do + " (id " + w.id + ")."); }
       else { const d = await sz.szkic(k, opcje); console.log("Szkic w folderze Robocze (" + k.opis.etykieta + "), id wiadomości: " + (d.message && d.message.id) + ". Nic nie wysłano."); }
@@ -221,7 +221,7 @@ async function main() {
         "  czarna-lista pokaz | dodaj <adres|@domena> [konto] | usun <adres> | zastosuj",
         "  wyslij <konto> --do adres --temat t --tresc t [--dw adres] [--odpowiedz-na id] [--zalacznik 'sciezka1|sciezka2']",
         "  szablon-podglad [--styl klasyczny|nowoczesny|minimalistyczny|elegancki|kolorowy] [--kolor granat|niebieski|zielen|bordo|zloty|grafit|fiolet] [--wszystkie]   podgląd szablonów ogólnych w przeglądarce",
-        "  szablon <konto> --do adres --temat t --tresc t [--marka nazwa z szablony.json] [--etykieta t] [--podsumowanie t] [--zalacznik 'sciezka1|sciezka2'] [--wyslij]   mail w szablonie z logo i stopką (domyślnie tylko szkic w Robocze)",
+        "  szablon <konto> --do adres --temat t --tresc t [--marka nazwa z szablony.json] [--etykieta t] [--podsumowanie t] [--zalacznik 'sciezka1|sciezka2'] [--lekki] [--wyslij]   mail w szablonie (--lekki: prosty wygląd bez grafik, rzadziej trafia do Ofert) z logo i stopką (domyślnie tylko szkic w Robocze)",
       ].join("\n"));
   }
 }
