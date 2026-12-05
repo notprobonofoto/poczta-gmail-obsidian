@@ -67,6 +67,7 @@ const SYSTEM_CMD = [
   "Odpowiadaj naturalnie jak w rozmowie, ale bardzo krotko: maksymalnie dwa krotkie zdania (do 25 slow), same konkrety, po polsku, bez markdownu, list i emoji, bez id maili. Nigdy nie dopisuj linii z glosnikiem.",
 ].join("\n");
 const SYSTEM_ODP = "Piszesz odpowiedz na maila w imieniu {{IMIE}}. Dostaniesz tresc maila i jego krotkie polecenie (podyktowane glosem, moze miec bledy). Napisz TYLKO tresc odpowiedzi, gotowa do wyslania: bez tematu, bez komentarza, bez cudzyslowow, bez markdownu. Pisz po polsku (albo w jezyku maila), naturalnie, krotko i konkretnie, ton dopasuj do nadawcy. Nie wymyslaj faktow, dat ani kwot, ktorych nie ma w poleceniu lub mailu. Na koncu: Pozdrawiam, a w nastepnej linii {{PODPIS}}. Nie uzywaj narzedzi. Nigdy nie dopisuj linii z glosnikiem.";
+const SYSTEM_NOWY = "Piszesz nowego maila w imieniu {{IMIE}}. Dostaniesz adresata, ewentualnie temat i krotkie polecenie (podyktowane glosem, moze miec bledy), a czasem tez OBECNA TRESC do poprawienia wedlug polecenia. Napisz profesjonalnego, uprzejmego maila po polsku (chyba ze polecenie mowi inaczej), konkretnie i naturalnie, bez lania wody. Format odpowiedzi: pierwsza linia to TEMAT: i krotki rzeczowy temat, potem pusta linia, potem sama tresc maila bez markdownu i cudzyslowow, akapity oddzielone pusta linia. Zacznij od powitania (Dzien dobry, a gdy ton jest luzny Czesc). Nie wymyslaj faktow, dat ani kwot, ktorych nie ma w poleceniu. {{KONIEC}} Nie uzywaj narzedzi. Nigdy nie dopisuj linii z glosnikiem.";
 
 function format(ts) {
   const d = new Date(ts), t = new Date();
@@ -100,6 +101,19 @@ function oczyscHtml(html, pokazObrazy) {
   return { stylTresc: Array.from(doc.querySelectorAll("style")).map((s) => s.outerHTML).join(""), body: doc.body ? doc.body.innerHTML : "", zablokowane: doc.querySelectorAll("[data-zablokowany]").length };
 }
 
+// Długi tekst pokazuje się w 3 liniach, z linkiem Rozwiń / Zwiń (link pojawia się tylko, gdy tekst się nie mieści).
+function zwijalny(blok, klasaLinku) {
+  const stary = blok.nextElementSibling;
+  if (stary && stary.classList.contains("pg-zwin-link")) stary.remove();
+  blok.removeClass("pg-zwin-otw"); blok.addClass("pg-zwin");
+  window.requestAnimationFrame(() => {
+    if (!blok.isConnected || blok.scrollHeight <= blok.clientHeight + 2) return;
+    const a = createEl("a", { text: "Rozwiń", cls: "pg-zwin-link " + (klasaLinku || "") });
+    blok.after(a);
+    a.addEventListener("click", () => { const otw = blok.classList.toggle("pg-zwin-otw"); a.setText(otw ? "Zwiń" : "Rozwiń"); });
+  });
+}
+
 class ZatwierdzModal extends Modal {
   constructor(app, { wzorzec, naTak }) { super(app); this.wzorzec = wzorzec; this.naTak = naTak; }
   onOpen() {
@@ -127,53 +141,70 @@ class PotwierdzModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
-// Nowa wiadomość: zwykły mail albo mail w szablonie (styl i kolor z szablony.json), z DW i załącznikami.
-class NowaWiadomoscModal extends Modal {
-  constructor(app, w, opcje) { super(app); this.w = w; this.opcje = opcje || {}; }
-  onOpen() {
-    const w = this.w;
-    this.modalEl.style.width = "min(680px, 94vw)";
-    this.titleEl.setText("Nowa wiadomość");
-    const el = this.contentEl; el.addClass("poczta");
+// Nowa wiadomość: osobne, duże okno (popout Obsidiana). Po lewej formularz i dyktowanie do Claude'a, po prawej podgląd maila
+// na żywo (w szablonie albo zwykły). Poprawiasz treść, patrzysz na podgląd, dopiero potem Wyślij. Pole "bez kontroli" wysyła od razu.
+const NOWA = "poczta-gmail-nowa";
+class WidokNowejWiadomosci extends ItemView {
+  constructor(leaf, w) { super(leaf); this.w = w; this.opcje = {}; this.zbudowany = false; }
+  getViewType() { return NOWA; }
+  getDisplayText() { return "Nowa wiadomość"; }
+  getIcon() { return "square-pen"; }
+  getState() { return { opcje: this.opcje }; }
+  async setState(st, r) { if (st && st.opcje) this.opcje = st.opcje; this.zbuduj(); await super.setState(st, r); }
+  async onOpen() { this.zbuduj(); }
+  zamknij() { try { this.leaf.detach(); } catch { /* okno już zamknięte */ } }
+
+  zbuduj() {
+    const w = this.w, el = this.contentEl;
+    el.empty(); el.addClass("poczta"); el.addClass("pg-nowa");
+    this.zbudowany = true;
     if (!w.konta.length) { el.createEl("p", { text: "Najpierw podłącz konto Gmail w ustawieniach wtyczki." }); return; }
     let sz = null, marki = {};
-    try { sz = require(path.join(this.app.vault.adapter.getBasePath(), w.manifest.dir, "szablon.js")); marki = sz.wczytajMarki(); } catch (e) { sz = null; }
-    const wiersz = (etykieta) => { const r = el.createDiv("pg-odp-wiersz"); r.createSpan({ text: etykieta }); return r; };
+    try {
+      const kat = path.join(this.app.vault.adapter.getBasePath(), w.manifest.dir);
+      const modul = { exports: {} };   // świeże wczytanie szablon.js (bez pamięci podręcznej require, żeby zawsze była aktualna wersja)
+      new Function("require", "module", "exports", "__dirname", fs.readFileSync(path.join(kat, "szablon.js"), "utf8"))((n) => (n === "./gmail.js" ? w.gm : require(n)), modul, modul.exports, kat);
+      sz = modul.exports; marki = sz.wczytajMarki();
+    } catch (e) { sz = null; new Notice("Szablony niedostępne: " + e.message); }
+
+    const forma = el.createDiv("pg-nowa-forma");
+    const podglad = el.createDiv("pg-nowa-podglad");
+    forma.createEl("h3", { text: "Nowa wiadomość" });
+    const wiersz = (etykieta) => { const r = forma.createDiv("pg-odp-wiersz"); r.createSpan({ text: etykieta }); return r; };
     const stop = (i) => i.addEventListener("keydown", (ev) => ev.stopPropagation());
 
-    const rk = wiersz("Z konta");
-    const selK = rk.createEl("select", { cls: "dropdown" });
+    const selK = wiersz("Z konta").createEl("select", { cls: "dropdown" });
     for (const k of w.konta) selK.createEl("option", { text: k.opis.etykieta + " (" + k.opis.email + ")", value: k.id });
     if (this.opcje.konto && w.konta.some((k) => k.id === this.opcje.konto)) selK.value = this.opcje.konto;
-
-    const rs = wiersz("Szablon");
-    const selS = rs.createEl("select", { cls: "dropdown" });
-    const odswiezSzablony = () => {
-      const k = w.konta.find((x) => x.id === selK.value);
-      selS.empty(); selS.createEl("option", { text: "Zwykły mail (bez szablonu)", value: "" });
-      for (const [n, m] of Object.entries(marki)) selS.createEl("option", { text: n + (m.styl ? " (" + m.styl + ", " + (m.kolor || "granat") + ")" : ""), value: n });
-      const dom = sz && k ? sz.markaDlaKonta(k.opis.etykieta) : null;
-      selS.value = dom && !this.opcje.zwykly ? dom : "";
-      pokazEtykiete();
-    };
+    const selS = wiersz("Szablon").createEl("select", { cls: "dropdown" });
     const doP = wiersz("Do").createEl("input", { type: "text", attr: { placeholder: "adres@domena.pl (kilka po przecinku)" } });
     const dwP = wiersz("DW").createEl("input", { type: "text", attr: { placeholder: "kopia (opcjonalnie)" } });
-    const temP = wiersz("Temat").createEl("input", { type: "text" });
+    const temP = wiersz("Temat").createEl("input", { type: "text", attr: { placeholder: "puste = Claude wymyśli temat" } });
     const rEt = wiersz("Etykieta");
     const etP = rEt.createEl("input", { type: "text", attr: { placeholder: "np. OFERTA (opcjonalnie, tylko w szablonie)" } });
-    const pokazEtykiete = () => { rEt.style.display = selS.value ? "" : "none"; };
-    selS.addEventListener("change", pokazEtykiete);
-    selK.addEventListener("change", odswiezSzablony);
     for (const i of [doP, dwP, temP, etP]) stop(i);
     if (this.opcje.do) doP.value = this.opcje.do;
     if (this.opcje.temat) temP.value = this.opcje.temat;
 
-    const body = el.createEl("textarea", { cls: "pg-odp-tekst", attr: { rows: "12", placeholder: "Treść maila (akapity oddziel pustą linią). Dyktowanie Windows: Win+H" } });
+    // dyktowanie do Claude'a
+    forma.createDiv({ cls: "pg-dzial", text: "Powiedz Claude'owi, co napisać" });
+    const instr = forma.createEl("textarea", { cls: "pg-odp-tekst pg-odp-instr", attr: { rows: "3", placeholder: "Podyktuj albo napisz własnymi słowami, np. zaproponuj spotkanie w czwartek o 10, poproś o fakturę za listopad. Claude ułoży z tego profesjonalnego maila. (Dyktowanie Windows: Win+H)" } });
+    stop(instr);
+    const stan = forma.createDiv({ cls: "pg-opis", text: "" });
+    const rC = forma.createDiv("pg-czyt-akcje");
+    const bUloz = rC.createEl("button", { text: "Ułóż maila", cls: "mod-cta" });
+    const bez = forma.createEl("label", { cls: "pg-nowa-bez" });
+    const cbBez = bez.createEl("input", { type: "checkbox" }); cbBez.checked = !!w.ust.nowaBezKontroli;
+    bez.createSpan({ text: " Wyślij od razu po ułożeniu, bez podglądu i kontroli" });
+    cbBez.addEventListener("change", async () => { w.ust.nowaBezKontroli = cbBez.checked; await w.zapiszUst(); etykietaUloz(); });
+
+    forma.createDiv({ cls: "pg-dzial", text: "Treść (możesz ją swobodnie poprawić)" });
+    const body = forma.createEl("textarea", { cls: "pg-odp-tekst pg-nowa-tresc", attr: { rows: "11", placeholder: "Tu pojawi się mail do poprawienia. Możesz też napisać go całkiem sam. Akapity oddziel pustą linią." } });
     stop(body);
     if (this.opcje.tresc) body.value = this.opcje.tresc;
 
     const zalaczniki = [];
-    const listaZal = el.createDiv("pg-zal-odp");
+    const listaZal = forma.createDiv("pg-zal-odp");
     const rysujZal = () => {
       listaZal.empty();
       for (const z of zalaczniki) {
@@ -191,46 +222,90 @@ class NowaWiadomoscModal extends Modal {
       }
       rysujZal();
     };
-    const wybor = el.createEl("input", { type: "file", attr: { multiple: "" } }); wybor.style.display = "none";
+    const wybor = forma.createEl("input", { type: "file", attr: { multiple: "" } }); wybor.style.display = "none";
     wybor.addEventListener("change", async () => { await dodajPliki(wybor.files); wybor.value = ""; });
-    el.addEventListener("dragover", (ev) => ev.preventDefault());
-    el.addEventListener("drop", async (ev) => { ev.preventDefault(); if (ev.dataTransfer && ev.dataTransfer.files.length) await dodajPliki(ev.dataTransfer.files); });
+    forma.addEventListener("dragover", (ev) => ev.preventDefault());
+    forma.addEventListener("drop", async (ev) => { ev.preventDefault(); if (ev.dataTransfer && ev.dataTransfer.files.length) await dodajPliki(ev.dataTransfer.files); });
 
-    const rz = el.createDiv("pg-czyt-akcje");
+    const rz = forma.createDiv("pg-czyt-akcje");
     const bWyslij = rz.createEl("button", { text: "Wyślij", cls: "mod-cta" });
     const bZal = rz.createEl("button", { text: "Dodaj załącznik" }); setIcon(bZal.createSpan(), "paperclip");
     bZal.addEventListener("click", () => wybor.click());
     const bSzkic = rz.createEl("button", { text: "Zapisz szkic" });
-    rz.createEl("button", { text: "Anuluj" }).addEventListener("click", () => this.close());
-    const pokazSzkic = () => { bSzkic.style.display = selS.value ? "" : "none"; };
-    selS.addEventListener("change", pokazSzkic); selK.addEventListener("change", () => setTimeout(pokazSzkic, 0));
-    odswiezSzablony(); pokazSzkic();
+    rz.createEl("button", { text: "Anuluj" }).addEventListener("click", () => this.zamknij());
+
+    // podgląd na żywo
+    podglad.createDiv({ cls: "pg-dzial", text: "Tak będzie wyglądał mail" });
+    const ramka = podglad.createEl("iframe", { cls: "pg-nowa-ramka" });
+    ramka.setAttr("sandbox", "");
+    let tPodglad = null;
+    const html = () => {
+      const opcje = { marka: selS.value, temat: temP.value || "(temat)", etykieta: etP.value.trim(), tresc: body.value.trim() || "(tu pojawi się treść maila)" };
+      if (selS.value && sz) { try { return sz.podgladHtml(opcje); } catch (e) { return "<p style='font:14px Arial;color:#b00'>Nie udało się wyrenderować szablonu: " + e.message + "</p>"; } }
+      const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return "<body style='font:15px/1.6 Arial,Helvetica,sans-serif;color:#222;padding:24px;max-width:680px;white-space:pre-wrap'><div style='color:#666;font-size:13px;margin-bottom:14px'>Temat: <b>" + esc(temP.value || "(brak)") + "</b></div>" + esc(body.value || "(tu pojawi się treść maila)") + "</body>";
+    };
+    const odswiezPodglad = () => { ramka.srcdoc = html(); };
+    const planuj = () => { clearTimeout(tPodglad); tPodglad = setTimeout(odswiezPodglad, 250); };
+    for (const i of [temP, etP, body]) i.addEventListener("input", planuj);
+
+    const pokazZalezne = () => { rEt.style.display = selS.value ? "" : "none"; bSzkic.style.display = selS.value ? "" : "none"; };
+    const odswiezSzablony = () => {
+      const k = w.konta.find((x) => x.id === selK.value);
+      selS.empty(); selS.createEl("option", { text: "Zwykły mail (bez szablonu)", value: "" });
+      for (const [n, m] of Object.entries(marki)) selS.createEl("option", { text: n + (m.styl ? " (" + m.styl + ", " + (m.kolor || "granat") + ")" : ""), value: n });
+      const dom = sz && k ? sz.markaDlaKonta(k.opis.etykieta) : null;
+      selS.value = dom && !this.opcje.zwykly ? dom : "";
+      pokazZalezne(); planuj();
+    };
+    selK.addEventListener("change", odswiezSzablony);
+    selS.addEventListener("change", () => { pokazZalezne(); planuj(); });
+
+    const etykietaUloz = () => { bUloz.setText(body.value.trim() ? (cbBez.checked ? "Popraw i wyślij" : "Popraw według polecenia") : (cbBez.checked ? "Ułóż i wyślij" : "Ułóż maila")); };
+    body.addEventListener("input", etykietaUloz);
 
     const zbierz = () => {
       if (!doP.value.trim() || !body.value.trim()) { new Notice("Uzupełnij adresata i treść."); return null; }
       const k = w.konta.find((x) => x.id === selK.value);
       return { k, o: { do: doP.value.trim(), dw: dwP.value.trim() || undefined, temat: temP.value, tresc: body.value.trim(), zalaczniki: zalaczniki.length ? zalaczniki : undefined } };
     };
+    const zablokuj = (v) => { bWyslij.disabled = v; bSzkic.disabled = v; bUloz.disabled = v; };
     const wykonaj = async (szkic) => {
       const d = zbierz(); if (!d) return;
-      bWyslij.disabled = true; bSzkic.disabled = true;
+      zablokuj(true);
       try {
         if (selS.value) {
           const opcje = Object.assign({ marka: selS.value, etykieta: etP.value.trim() }, d.o);
           if (szkic) await sz.szkic(d.k, opcje); else await sz.wyslij(d.k, opcje);
         } else await d.k.wyslij(d.o);
         new Notice(szkic ? "Szkic zapisany w Roboczych (" + d.k.opis.etykieta + ")." : "Wysłano do " + d.o.do);
-        this.close();
+        this.zamknij();
       } catch (e) {
-        bWyslij.disabled = false; bSzkic.disabled = false;
+        zablokuj(false);
         new Notice("Nie " + (szkic ? "zapisano szkicu" : "wysłano") + ": " + e.message + (e.status === 403 ? " (zaloguj to konto ponownie w ustawieniach, żeby dodać zgodę na wysyłanie)" : ""), 10000);
       }
     };
     bWyslij.addEventListener("click", () => wykonaj(false));
     bSzkic.addEventListener("click", () => wykonaj(true));
-    setTimeout(() => (this.opcje.do ? temP : doP).focus(), 30);
+
+    bUloz.addEventListener("click", async () => {
+      if (!instr.value.trim()) { new Notice("Najpierw podyktuj albo wpisz, co mam napisać."); return; }
+      if (cbBez.checked && !doP.value.trim()) { new Notice("Do wysyłki od razu wpisz adresata."); return; }
+      zablokuj(true); stan.setText("Claude układa maila...");
+      try {
+        const r = await w.ulozNowego({ do: doP.value.trim(), temat: temP.value.trim(), instrukcja: instr.value.trim(), obecna: body.value.trim(), szablon: !!selS.value });
+        if (r.temat && !temP.value.trim()) temP.value = r.temat;
+        body.value = r.tresc; etykietaUloz(); odswiezPodglad();
+        instr.value = "";
+        zablokuj(false);
+        if (cbBez.checked) { stan.setText("Wysyłam..."); await wykonaj(false); }
+        else stan.setText("Gotowe. Sprawdź podgląd po prawej, popraw treść albo podyktuj poprawkę i kliknij Wyślij.");
+      } catch (e) { zablokuj(false); stan.setText("Nie udało się: " + e.message); }
+    });
+
+    odswiezSzablony(); odswiezPodglad(); etykietaUloz();
+    setTimeout(() => (this.opcje.do ? instr : doP).focus(), 50);
   }
-  onClose() { this.contentEl.empty(); }
 }
 
 class Poczta extends Plugin {
@@ -246,6 +321,7 @@ class Poczta extends Plugin {
     this.registerView(WIDOK, (leaf) => new WidokPoczty(leaf, this));
     this.registerView(MAIL, (leaf) => new WidokMaila(leaf, this));
     this.registerView(PELNY, (leaf) => new WidokPocztyPelny(leaf, this));
+    this.registerView(NOWA, (leaf) => new WidokNowejWiadomosci(leaf, this));
     this.addCommand({ id: "otworz-pelna-karte", name: "Otwórz pocztę w pełnej karcie", callback: () => this.otworzPelny() });
     this.addRibbonIcon("mail", "Poczta Gmail", () => this.otworz());
     this.addCommand({ id: "otworz-poczte", name: "Otwórz pocztę Gmail", callback: () => this.otworz() });
@@ -264,8 +340,25 @@ class Poczta extends Plugin {
     this.app.workspace.onLayoutReady(() => { setTimeout(() => this.umiescPanel(false), 2000); setTimeout(() => this.tick(), 3000); });
   }
 
-  // Okno pisania nowego maila (zwykłego albo w szablonie). opcje: { konto, do, temat, tresc, zwykly }
-  nowaWiadomosc(opcje) { new NowaWiadomoscModal(this.app, this, opcje).open(); }
+  // Nowa wiadomość w osobnym, dużym oknie (popout Obsidiana); gdy się nie da, w nowej karcie. opcje: { konto, do, temat, tresc, zwykly }
+  async nowaWiadomosc(opcje) {
+    let leaf;
+    try { leaf = this.app.workspace.openPopoutLeaf({ size: { width: 1280, height: 860 } }); } catch (e) { leaf = null; }
+    if (!leaf) leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: NOWA, active: true, state: { opcje: opcje || {} } });
+  }
+
+  // Claude układa nowego maila z podyktowanego polecenia (albo poprawia obecną treść). Zwraca { temat, tresc }.
+  async ulozNowego({ do: adresat, temat, instrukcja, obecna, szablon }) {
+    const koniec = szablon ? "Zakoncz sama formula (Pozdrawiam) bez imienia, bo podpis dolacza szablon." : "Na koncu: Pozdrawiam, a w nastepnej linii {{PODPIS}}.";
+    const system = this.wypelnij(SYSTEM_NOWY.split("{{KONIEC}}").join(koniec));
+    let wejscie = "ADRESAT: " + (adresat || "(jeszcze nie podano)") + "\nTEMAT: " + (temat || "(wymysl krotki, rzeczowy temat)") + "\n";
+    if (obecna) wejscie += "\nOBECNA TRESC (popraw ja zgodnie z poleceniem, zachowaj reszte):\n" + obecna.slice(0, 8000) + "\n";
+    wejscie += "\n---\nPOLECENIE (" + (obecna ? "co zmienic" : "co napisac") + "): " + instrukcja + "\n";
+    const odp = String(await this.claudeTekst({ system, wejscie })).trim();
+    const mt = odp.match(/^\s*TEMAT:\s*(.+)\r?\n/i);
+    return { temat: mt ? mt[1].trim() : "", tresc: (mt ? odp.slice(mt[0].length) : odp).trim() };
+  }
 
   onunload() { this.app.workspace.detachLeavesOfType(WIDOK); this.app.workspace.detachLeavesOfType(MAIL); this.app.workspace.detachLeavesOfType(PELNY); }
 
@@ -1088,15 +1181,24 @@ class WidokPoczty extends ItemView {
     const c = el.createDiv("pg-cmd");
     this.cmdOdp = c.createDiv("pg-cmd-odp");
     const r = c.createDiv("pg-cmd-wiersz");
-    this.cmdPole = r.createEl("input", { type: "text", cls: "pg-cmd-pole", attr: { placeholder: "Napisz albo podyktuj do Claude'a (Win+H)..." } });
+    this.cmdPole = r.createEl("textarea", { cls: "pg-cmd-pole", attr: { rows: "1", placeholder: "Napisz albo podyktuj do Claude'a (Win+H)..." } });
     let wstecz = -1;
-    const wyslij = () => { const t = this.cmdPole.value; if (!t.trim()) return; this.cmdPole.value = ""; wstecz = -1; this.w.wykonajPolecenie(t); };
+    const rozmiar = () => {
+      this.cmdPole.style.height = "auto";
+      this.cmdPole.style.height = Math.min(this.cmdPole.scrollHeight, this.cmdPole.hasClass("pg-cmd-duze") ? 400 : 72) + "px";
+      if (this.cmdRozwin) this.cmdRozwin.style.display = (this.cmdPole.scrollHeight > 72 || this.cmdPole.hasClass("pg-cmd-duze")) ? "" : "none";
+    };
+    const wyslij = () => { const t = this.cmdPole.value; if (!t.trim()) return; this.cmdPole.value = ""; wstecz = -1; this.cmdPole.removeClass("pg-cmd-duze"); rozmiar(); this.w.wykonajPolecenie(t); };
+    this.cmdPole.addEventListener("input", rozmiar);
     this.cmdPole.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
-      if (ev.key === "Enter") wyslij();
-      else if (ev.key === "ArrowUp") { const h = this.w.historia; if (h.length) { wstecz = Math.min(h.length - 1, wstecz + 1); this.cmdPole.value = h[h.length - 1 - wstecz].polecenie; ev.preventDefault(); } }
-      else if (ev.key === "ArrowDown") { const h = this.w.historia; wstecz = Math.max(-1, wstecz - 1); this.cmdPole.value = wstecz < 0 ? "" : h[h.length - 1 - wstecz].polecenie; ev.preventDefault(); }
+      if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); wyslij(); }
+      else if (ev.key === "ArrowUp" && this.cmdPole.selectionStart === 0 && this.cmdPole.selectionEnd === 0) { const h = this.w.historia; if (h.length) { wstecz = Math.min(h.length - 1, wstecz + 1); this.cmdPole.value = h[h.length - 1 - wstecz].polecenie; rozmiar(); ev.preventDefault(); } }
+      else if (ev.key === "ArrowDown" && wstecz >= 0 && this.cmdPole.selectionStart === this.cmdPole.value.length) { const h = this.w.historia; wstecz = Math.max(-1, wstecz - 1); this.cmdPole.value = wstecz < 0 ? "" : h[h.length - 1 - wstecz].polecenie; rozmiar(); ev.preventDefault(); }
     });
+    this.cmdRozwin = r.createEl("button", { cls: "pg-btn", attr: { title: "Powiększ albo zmniejsz pole polecenia", "aria-label": "Powiększ albo zmniejsz pole polecenia" } });
+    setIcon(this.cmdRozwin, "chevrons-up-down"); this.cmdRozwin.style.display = "none";
+    this.cmdRozwin.addEventListener("click", () => { this.cmdPole.toggleClass("pg-cmd-duze", !this.cmdPole.hasClass("pg-cmd-duze")); rozmiar(); });
     this.cmdWyslij = r.createEl("button", { cls: "pg-btn pg-btn-cta", attr: { title: "Wykonaj polecenie", "aria-label": "Wykonaj polecenie" } });
     setIcon(this.cmdWyslij, "send"); this.cmdWyslij.addEventListener("click", wyslij);
     const h = r.createEl("button", { cls: "pg-btn", attr: { title: "Historia poleceń", "aria-label": "Historia poleceń" } });
@@ -1112,6 +1214,7 @@ class WidokPoczty extends ItemView {
     this.cmdOdp.toggleClass("pg-cmd-praca", !!st.zajete);
     this.cmdOdp.toggleClass("pg-cmd-blad", !!(st.ostatnia && !st.ostatnia.ok));
     this.cmdOdp.setText(st.zajete ? "Pracuję..." : (st.ostatnia ? st.ostatnia.odpowiedz : ""));
+    if (!st.zajete && st.ostatnia) zwijalny(this.cmdOdp, "pg-zwin-cmd");
     this.cmdWyslij.disabled = !!st.zajete;
     if (this.tryb === "historia" && !st.zajete) this.rysujListe();
   }
@@ -1124,8 +1227,9 @@ class WidokPoczty extends ItemView {
       const d = new Date(h.t), nazwaDnia = d.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
       if (nazwaDnia !== dzien) { dzien = nazwaDnia; p.createDiv({ cls: "pg-hist-dzien", text: dzien }); }
       const godz = d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
-      p.createDiv({ cls: "pg-hist-ja", text: h.polecenie }).createSpan({ cls: "pg-hist-czas", text: " " + godz });
-      p.createDiv({ cls: "pg-hist-asy" + (h.ok === false ? " pg-hist-blad" : ""), text: h.odpowiedz });
+      const ja = p.createDiv({ cls: "pg-hist-ja" }); const jaT = ja.createDiv({ text: h.polecenie }); jaT.createSpan({ cls: "pg-hist-czas", text: " " + godz });
+      const asy = p.createDiv({ cls: "pg-hist-asy" + (h.ok === false ? " pg-hist-blad" : "") }); const asyT = asy.createDiv({ text: h.odpowiedz });
+      zwijalny(jaT); zwijalny(asyT);
     }
     p.scrollTop = p.scrollHeight;
   }

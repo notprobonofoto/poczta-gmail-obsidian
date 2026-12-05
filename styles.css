@@ -123,3 +123,25 @@
 
 .poczta .pg-odp-wiersz select { flex: 1; }
 .poczta .pg-odp-wiersz span { flex: none; width: 64px; }
+
+/* Nowa wiadomość: osobne okno z podglądem */
+.poczta.pg-nowa { display: flex; flex-direction: row; gap: 18px; height: 100%; padding: 14px 18px; overflow: hidden; }
+.pg-nowa .pg-nowa-forma { flex: 0 0 46%; min-width: 360px; overflow-y: auto; padding-right: 6px; }
+.pg-nowa .pg-nowa-forma h3 { margin: 0 0 8px; }
+.pg-nowa .pg-nowa-podglad { flex: 1; min-width: 300px; display: flex; flex-direction: column; }
+.pg-nowa .pg-nowa-ramka { flex: 1; width: 100%; border: 1px solid var(--background-modifier-border); border-radius: 6px; background: #fff; }
+.pg-nowa .pg-nowa-tresc { min-height: 220px; }
+.pg-nowa .pg-nowa-bez { display: block; margin: 6px 0 2px; font-size: 0.85em; color: var(--text-muted); cursor: pointer; }
+.pg-nowa .pg-dzial { margin: 14px 0 4px; }
+/* długie polecenia i odpowiedzi: 3 linie, Rozwiń */
+.poczta .pg-zwin { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.poczta .pg-zwin.pg-zwin-otw { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.poczta .pg-zwin-link { display: block; font-size: 0.75em; cursor: pointer; color: var(--text-accent); margin: 0 0 4px; }
+.poczta .pg-zwin-cmd { margin-bottom: 4px; }
+.poczta .pg-hist-ja .pg-zwin-link { color: inherit; text-decoration: underline; opacity: 0.85; margin: 2px 0 0; }
+.poczta .pg-hist-asy .pg-zwin-link { margin: 2px 0 0; }
+.poczta .pg-cmd-pole { resize: none; overflow-y: auto; line-height: 1.4; max-height: 400px; }
+
+.pg-nowa .pg-nowa-forma { overflow-x: hidden; }
+.pg-nowa .pg-odp-wiersz select, .pg-nowa .pg-odp-wiersz input { min-width: 0; }
+.pg-nowa .pg-odp-wiersz select { max-width: 100%; }

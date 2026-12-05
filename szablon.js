@@ -157,6 +157,15 @@ function html({ marka: nazwa, temat, etykieta, tresc, podsumowanie }) {
   return s.replace(/\{\{TEMAT\}\}/g, esc(temat || "")).replace(/\{\{ETYKIETA\}\}/g, esc(etykieta || "")).replace("{{TRESC}}", trescNaHtml(tresc || ""));
 }
 
+
+// HTML maila do podglądu w oknie (obrazki cid zamienione na data URI). Przyjmuje te same opcje co html().
+function podgladHtml(opcje) {
+  const m = marka(opcje.marka);
+  let s = html(opcje);
+  for (const o of obrazkiMarki(m)) { try { s = s.split("cid:" + o.cid + '"').join("data:" + o.typ + ";base64," + fs.readFileSync(o.sciezka).toString("base64") + '"'); } catch { /* brak pliku obrazka */ } }
+  return s;
+}
+
 // Zwraca surową wiadomość (base64url) gotową dla Gmail API.
 function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, dw, temat, etykieta, tresc, podsumowanie, zalaczniki }) {
   const m = marka(nazwa);
@@ -201,4 +210,4 @@ async function wyslij(konto, opcje) {
   return konto.api("messages/send", { metoda: "POST", cialo: { raw } });
 }
 
-module.exports = { zbuduj, szkic, wyslij, html, markaDlaKonta, nazwyMarek, wczytajMarki, podglad, przeglad, kolory, STYLE };
+module.exports = { podgladHtml, zbuduj, szkic, wyslij, html, markaDlaKonta, nazwyMarek, wczytajMarki, podglad, przeglad, kolory, STYLE };
