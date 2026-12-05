@@ -127,6 +127,112 @@ class PotwierdzModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+// Nowa wiadomość: zwykły mail albo mail w szablonie (styl i kolor z szablony.json), z DW i załącznikami.
+class NowaWiadomoscModal extends Modal {
+  constructor(app, w, opcje) { super(app); this.w = w; this.opcje = opcje || {}; }
+  onOpen() {
+    const w = this.w;
+    this.modalEl.style.width = "min(680px, 94vw)";
+    this.titleEl.setText("Nowa wiadomość");
+    const el = this.contentEl; el.addClass("poczta");
+    if (!w.konta.length) { el.createEl("p", { text: "Najpierw podłącz konto Gmail w ustawieniach wtyczki." }); return; }
+    let sz = null, marki = {};
+    try { sz = require(path.join(this.app.vault.adapter.getBasePath(), w.manifest.dir, "szablon.js")); marki = sz.wczytajMarki(); } catch (e) { sz = null; }
+    const wiersz = (etykieta) => { const r = el.createDiv("pg-odp-wiersz"); r.createSpan({ text: etykieta }); return r; };
+    const stop = (i) => i.addEventListener("keydown", (ev) => ev.stopPropagation());
+
+    const rk = wiersz("Z konta");
+    const selK = rk.createEl("select", { cls: "dropdown" });
+    for (const k of w.konta) selK.createEl("option", { text: k.opis.etykieta + " (" + k.opis.email + ")", value: k.id });
+    if (this.opcje.konto && w.konta.some((k) => k.id === this.opcje.konto)) selK.value = this.opcje.konto;
+
+    const rs = wiersz("Szablon");
+    const selS = rs.createEl("select", { cls: "dropdown" });
+    const odswiezSzablony = () => {
+      const k = w.konta.find((x) => x.id === selK.value);
+      selS.empty(); selS.createEl("option", { text: "Zwykły mail (bez szablonu)", value: "" });
+      for (const [n, m] of Object.entries(marki)) selS.createEl("option", { text: n + (m.styl ? " (" + m.styl + ", " + (m.kolor || "granat") + ")" : ""), value: n });
+      const dom = sz && k ? sz.markaDlaKonta(k.opis.etykieta) : null;
+      selS.value = dom && !this.opcje.zwykly ? dom : "";
+      pokazEtykiete();
+    };
+    const doP = wiersz("Do").createEl("input", { type: "text", attr: { placeholder: "adres@domena.pl (kilka po przecinku)" } });
+    const dwP = wiersz("DW").createEl("input", { type: "text", attr: { placeholder: "kopia (opcjonalnie)" } });
+    const temP = wiersz("Temat").createEl("input", { type: "text" });
+    const rEt = wiersz("Etykieta");
+    const etP = rEt.createEl("input", { type: "text", attr: { placeholder: "np. OFERTA (opcjonalnie, tylko w szablonie)" } });
+    const pokazEtykiete = () => { rEt.style.display = selS.value ? "" : "none"; };
+    selS.addEventListener("change", pokazEtykiete);
+    selK.addEventListener("change", odswiezSzablony);
+    for (const i of [doP, dwP, temP, etP]) stop(i);
+    if (this.opcje.do) doP.value = this.opcje.do;
+    if (this.opcje.temat) temP.value = this.opcje.temat;
+
+    const body = el.createEl("textarea", { cls: "pg-odp-tekst", attr: { rows: "12", placeholder: "Treść maila (akapity oddziel pustą linią). Dyktowanie Windows: Win+H" } });
+    stop(body);
+    if (this.opcje.tresc) body.value = this.opcje.tresc;
+
+    const zalaczniki = [];
+    const listaZal = el.createDiv("pg-zal-odp");
+    const rysujZal = () => {
+      listaZal.empty();
+      for (const z of zalaczniki) {
+        const r = listaZal.createDiv("pg-zal-odp-wiersz");
+        r.createSpan({ text: "📎 " + z.nazwa + " (" + (z.dane.length > 1048576 ? (z.dane.length / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(z.dane.length / 1024)) + " KB") + ")" });
+        const x = r.createEl("button", { cls: "pg-btn", attr: { title: "Usuń załącznik" } }); setIcon(x, "x");
+        x.addEventListener("click", () => { zalaczniki.splice(zalaczniki.indexOf(z), 1); rysujZal(); });
+      }
+    };
+    const dodajPliki = async (pliki) => {
+      for (const f of Array.from(pliki)) {
+        const dane = Buffer.from(await f.arrayBuffer());
+        if (zalaczniki.reduce((s, z) => s + z.dane.length, 0) + dane.length > 18 * 1048576) { new Notice("Za dużo załączników: limit Gmaila to ok. 25 MB, tu ok. 18 MB razem."); continue; }
+        zalaczniki.push({ nazwa: f.name, typ: f.type || "application/octet-stream", dane });
+      }
+      rysujZal();
+    };
+    const wybor = el.createEl("input", { type: "file", attr: { multiple: "" } }); wybor.style.display = "none";
+    wybor.addEventListener("change", async () => { await dodajPliki(wybor.files); wybor.value = ""; });
+    el.addEventListener("dragover", (ev) => ev.preventDefault());
+    el.addEventListener("drop", async (ev) => { ev.preventDefault(); if (ev.dataTransfer && ev.dataTransfer.files.length) await dodajPliki(ev.dataTransfer.files); });
+
+    const rz = el.createDiv("pg-czyt-akcje");
+    const bWyslij = rz.createEl("button", { text: "Wyślij", cls: "mod-cta" });
+    const bZal = rz.createEl("button", { text: "Dodaj załącznik" }); setIcon(bZal.createSpan(), "paperclip");
+    bZal.addEventListener("click", () => wybor.click());
+    const bSzkic = rz.createEl("button", { text: "Zapisz szkic" });
+    rz.createEl("button", { text: "Anuluj" }).addEventListener("click", () => this.close());
+    const pokazSzkic = () => { bSzkic.style.display = selS.value ? "" : "none"; };
+    selS.addEventListener("change", pokazSzkic); selK.addEventListener("change", () => setTimeout(pokazSzkic, 0));
+    odswiezSzablony(); pokazSzkic();
+
+    const zbierz = () => {
+      if (!doP.value.trim() || !body.value.trim()) { new Notice("Uzupełnij adresata i treść."); return null; }
+      const k = w.konta.find((x) => x.id === selK.value);
+      return { k, o: { do: doP.value.trim(), dw: dwP.value.trim() || undefined, temat: temP.value, tresc: body.value.trim(), zalaczniki: zalaczniki.length ? zalaczniki : undefined } };
+    };
+    const wykonaj = async (szkic) => {
+      const d = zbierz(); if (!d) return;
+      bWyslij.disabled = true; bSzkic.disabled = true;
+      try {
+        if (selS.value) {
+          const opcje = Object.assign({ marka: selS.value, etykieta: etP.value.trim() }, d.o);
+          if (szkic) await sz.szkic(d.k, opcje); else await sz.wyslij(d.k, opcje);
+        } else await d.k.wyslij(d.o);
+        new Notice(szkic ? "Szkic zapisany w Roboczych (" + d.k.opis.etykieta + ")." : "Wysłano do " + d.o.do);
+        this.close();
+      } catch (e) {
+        bWyslij.disabled = false; bSzkic.disabled = false;
+        new Notice("Nie " + (szkic ? "zapisano szkicu" : "wysłano") + ": " + e.message + (e.status === 403 ? " (zaloguj to konto ponownie w ustawieniach, żeby dodać zgodę na wysyłanie)" : ""), 10000);
+      }
+    };
+    bWyslij.addEventListener("click", () => wykonaj(false));
+    bSzkic.addEventListener("click", () => wykonaj(true));
+    setTimeout(() => (this.opcje.do ? temP : doP).focus(), 30);
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
 class Poczta extends Plugin {
   async onload() {
     const modul = { exports: {} };
@@ -143,6 +249,7 @@ class Poczta extends Plugin {
     this.addCommand({ id: "otworz-pelna-karte", name: "Otwórz pocztę w pełnej karcie", callback: () => this.otworzPelny() });
     this.addRibbonIcon("mail", "Poczta Gmail", () => this.otworz());
     this.addCommand({ id: "otworz-poczte", name: "Otwórz pocztę Gmail", callback: () => this.otworz() });
+    this.addCommand({ id: "nowa-wiadomosc", name: "Nowa wiadomość (napisz maila)", callback: () => this.nowaWiadomosc() });
     this.addSettingTab(new UstawieniaPoczty(this.app, this));
 
     this.pasek = this.addStatusBarItem();
@@ -156,6 +263,9 @@ class Poczta extends Plugin {
     this.registerInterval(window.setInterval(() => this.sprawdzKolejke(), 2000));
     this.app.workspace.onLayoutReady(() => { setTimeout(() => this.umiescPanel(false), 2000); setTimeout(() => this.tick(), 3000); });
   }
+
+  // Okno pisania nowego maila (zwykłego albo w szablonie). opcje: { konto, do, temat, tresc, zwykly }
+  nowaWiadomosc(opcje) { new NowaWiadomoscModal(this.app, this, opcje).open(); }
 
   onunload() { this.app.workspace.detachLeavesOfType(WIDOK); this.app.workspace.detachLeavesOfType(MAIL); this.app.workspace.detachLeavesOfType(PELNY); }
 
@@ -587,6 +697,7 @@ class WidokPoczty extends ItemView {
       const b = g.createEl("button", { cls: "pg-btn " + (cls || ""), attr: { "aria-label": tytul, title: tytul } });
       setIcon(b, ikona); b.addEventListener("click", f); return b;
     };
+    przyc("square-pen", "Nowa wiadomość (napisz maila)", () => this.w.nowaWiadomosc({ konto: this.filtr && this.filtr !== "wszystkie" ? this.filtr : undefined }), "pg-btn-gotowy");
     if (!this.pelny) przyc("maximize-2", "Otwórz w pełnej karcie", () => this.w.otworzPelny());
     this.btnUsun = przyc("trash-2", "Usuń zaznaczone (Delete)", () => this.usun(), "pg-btn-usun");
     przyc("ban", this.tryb === "czarna" ? "Wróć do skrzynki" : "Czarna lista (pokaż / edytuj)", () => { this.tryb = this.tryb === "czarna" ? "lista" : "czarna"; this.rysujGore(); this.rysujListe(); }, this.tryb === "czarna" ? "pg-btn-gotowy" : "");

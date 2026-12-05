@@ -120,3 +120,6 @@
 .poczta .pg-zal-odp { margin: 6px 0; }
 .poczta .pg-zal-odp-wiersz { display: flex; align-items: center; gap: 6px; padding: 3px 8px; margin-bottom: 3px; border-radius: 6px; background: var(--background-modifier-hover); font-size: 0.85em; }
 .poczta .pg-zal-odp-wiersz span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.poczta .pg-odp-wiersz select { flex: 1; }
+.poczta .pg-odp-wiersz span { flex: none; width: 64px; }

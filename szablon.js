@@ -158,7 +158,7 @@ function html({ marka: nazwa, temat, etykieta, tresc, podsumowanie }) {
 }
 
 // Zwraca surową wiadomość (base64url) gotową dla Gmail API.
-function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, temat, etykieta, tresc, podsumowanie, zalaczniki }) {
+function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, dw, temat, etykieta, tresc, podsumowanie, zalaczniki }) {
   const m = marka(nazwa);
   const gr = "pg" + Date.now().toString(36);
   const tekst = String(tresc || "").replace(/<[^>]+>/g, "") + (podsumowanie ? "\n\nPodsumowanie: " + podsumowanie : "") + "\n\n" + (m.podpis || (m.styl ? podpisOgolny(m) : "")) + "\n";
@@ -174,9 +174,10 @@ function zbuduj({ marka: nazwa, od, odNazwa, do: adresat, temat, etykieta, tresc
   const nag = [
     "From: " + naglowekTekst(odNazwa || m.nadawca || "") + " <" + od + ">",
     "To: " + adresat,
+  ].concat(dw ? ["Cc: " + dw] : []).concat([
     "Subject: " + naglowekTekst(temat || ""),
     "MIME-Version: 1.0",
-  ];
+  ]);
   const alt = czesci.join("\r\n") + "\r\n--" + gr + "-alt--";
   if (zalaczniki && zalaczniki.length) {
     const g = require("./gmail.js");
