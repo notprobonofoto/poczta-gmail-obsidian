@@ -14,6 +14,10 @@ Dowolna liczba kont Gmail. Nic nie jest wysyłane ani kasowane bez Twojej zgody 
 
 Każdy użytkownik loguje się własnym projektem Google, więc Twoje dane zostają u Ciebie (tokeny leżą w `~/.claude/`, poza vaultem).
 
+## Instrukcja obsługi (PDF)
+
+Pełna instrukcja z opisem każdego przycisku: [`instrukcja-poczta-gmail.pdf`](instrukcja-poczta-gmail.pdf) (ta sama jest w załącznikach każdego wydania).
+
 ## Szablony maili
 
 Style: klasyczny, nowoczesny, minimalistyczny, elegancki, kolorowy. Kolory: granat, niebieski, zieleń, bordo, złoty, grafit, fiolet. Wybierasz styl i kolor, wpisujesz swoje dane, opcjonalnie dodajesz logo i zdjęcie.
