@@ -183,6 +183,42 @@ class WidokNowejWiadomosci extends ItemView {
     const rEt = wiersz("Etykieta");
     const etP = rEt.createEl("input", { type: "text", attr: { placeholder: "np. OFERTA (opcjonalnie, tylko w szablonie)" } });
     for (const i of [doP, dwP, temP, etP]) stop(i);
+    // podpowiedzi adresów: wpisz kilka liter imienia, nazwiska albo adresu (po przecinku podpowiada kolejnego odbiorcę)
+    w.odswiezAdresy();
+    const podpowiedzi = (pole) => {
+      const rama = pole.parentElement; rama.style.position = "relative";
+      const lista = rama.createDiv("pg-podp"); lista.style.display = "none";
+      let wyniki = [], poz = -1;
+      const czesc = () => { const v = pole.value, k = v.lastIndexOf(","); return { przed: v.slice(0, k + 1), fragment: v.slice(k + 1).trim() }; };
+      const zamknij = () => { lista.style.display = "none"; poz = -1; };
+      const wybierz = (x) => { const { przed } = czesc(); pole.value = (przed ? przed.replace(/\s*$/, " ") : "") + x.adres + ", "; zamknij(); pole.focus();  };
+      const rysuj = () => {
+        lista.empty();
+        wyniki.forEach((x, i) => {
+          const r = lista.createDiv("pg-podp-wiersz" + (i === poz ? " pg-podp-akt" : ""));
+          r.createDiv({ cls: "pg-podp-nazwa", text: x.nazwa || x.adres });
+          r.createDiv({ cls: "pg-podp-adres", text: (x.nazwa ? x.adres + " · " : "") + (x.w ? "pisałeś " + x.w + "x" : "") + (x.w && x.o ? ", " : "") + (x.o ? "pisał(a) do Ciebie " + x.o + "x" : "") });
+          r.addEventListener("mousedown", (ev) => { ev.preventDefault(); wybierz(x); });
+        });
+        lista.style.display = wyniki.length ? "" : "none";
+      };
+      const szukaj = () => {
+        const { fragment } = czesc();
+        const baza = w.adresy || w.gm.wczytajAdresy();
+        wyniki = fragment.length ? w.gm.szukajAdresow(baza, fragment, { preferuj: selK.value }) : [];
+        poz = wyniki.length ? 0 : -1; rysuj();
+      };
+      pole.addEventListener("input", szukaj);
+      pole.addEventListener("blur", () => setTimeout(zamknij, 120));
+      pole.addEventListener("keydown", (ev) => {
+        if (lista.style.display === "none" || !wyniki.length) return;
+        if (ev.key === "ArrowDown") { poz = (poz + 1) % wyniki.length; rysuj(); ev.preventDefault(); }
+        else if (ev.key === "ArrowUp") { poz = (poz - 1 + wyniki.length) % wyniki.length; rysuj(); ev.preventDefault(); }
+        else if (ev.key === "Enter" || ev.key === "Tab") { if (poz >= 0) { wybierz(wyniki[poz]); ev.preventDefault(); } }
+        else if (ev.key === "Escape") { zamknij(); ev.preventDefault(); }
+      });
+    };
+    podpowiedzi(doP); podpowiedzi(dwP);
     if (this.opcje.do) doP.value = this.opcje.do;
     if (this.opcje.temat) temP.value = this.opcje.temat;
 
@@ -346,6 +382,22 @@ class Poczta extends Plugin {
     try { leaf = this.app.workspace.openPopoutLeaf({ size: { width: 1280, height: 860 } }); } catch (e) { leaf = null; }
     if (!leaf) leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: NOWA, active: true, state: { opcje: opcje || {} } });
+  }
+
+  // Książka adresowa: adresy z wysłanych i odebranych maili (do podpowiedzi w polach Do i DW). Skan w tle, raz na kilka godzin.
+  async odswiezAdresy(sila) {
+    if (this.adresyWToku) return;
+    if (!this.adresy) this.adresy = this.gm.wczytajAdresy();
+    const stare = Date.now() - (this.adresy._skan || 0) > 6 * 3600 * 1000;
+    if (!sila && !stare && Object.keys(this.adresy).length > 1) return;
+    this.adresyWToku = true; this.adresyPostep = 0;
+    try {
+      for (const k of this.konta) {
+        try { await this.gm.skanujAdresy(k, this.adresy, { postep: (n) => { this.adresyPostep = n; } }); }
+        catch (e) { new Notice("Nie udało się zebrać adresów z konta " + k.opis.etykieta + ": " + e.message); }
+      }
+      this.adresy._skan = Date.now(); this.gm.zapiszAdresy(this.adresy);
+    } finally { this.adresyWToku = false; }
   }
 
   // Claude układa nowego maila z podyktowanego polecenia (albo poprawia obecną treść). Zwraca { temat, tresc }.

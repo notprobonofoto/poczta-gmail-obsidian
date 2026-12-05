@@ -438,4 +438,109 @@ function zalacznikiZPlikow(lista) {
   });
 }
 
-module.exports = { czesciZalacznikow, zalacznikiZPlikow, b64wiersze, zapewnijFiltry, usunFiltryWpisu, wypiszZNewslettera, wzorceKonta, normalizujWzorzec, Konto, zaloguj, wczytajKonfig, zapiszKonfig, PLIK_KONFIG, nadawca, dekoduj, rownolegle, zadanie, SCOPE };
+
+// ---------- Książka adresowa ze skrzynki (podpowiedzi przy pisaniu maila) ----------
+// Zbiera adresy z nagłówków From/To/Cc wiadomości wysłanych i odebranych (bez pobierania treści) i trzyma je w pliku poza vaultem.
+const PLIK_ADRESOW = require("path").join(require("os").homedir(), ".claude", "poczta-gmail-adresy.json");
+function wczytajAdresy() { try { return JSON.parse(require("fs").readFileSync(PLIK_ADRESOW, "utf8")); } catch { return {}; } }
+function zapiszAdresy(baza) { try { require("fs").writeFileSync(PLIK_ADRESOW, JSON.stringify(baza)); } catch { /* dodatek, brak zapisu nie szkodzi */ } }
+
+function odkodujNaglowek(t) {
+  return String(t || "").replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (w, cs, kod, tekst) => {
+    try {
+      if (/^b$/i.test(kod)) return Buffer.from(tekst, "base64").toString("utf8");
+      return Buffer.from(tekst.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (x, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8");
+    } catch { return w; }
+  });
+}
+
+// Lista adresów z nagłówka (Imię <adres>, "Nazwisko, Imię" <adres>, sam adres).
+function adresyZNaglowka(h) {
+  const wynik = [];
+  const re = /(?:"([^"]*)"|([^<>,"]*?))\s*<([^<>\s]+@[^<>\s]+)>|([^\s,<>"]+@[^\s,<>"]+)/g;
+  let m;
+  while ((m = re.exec(String(h || "")))) {
+    const adres = (m[3] || m[4] || "").toLowerCase();
+    const nazwa = odkodujNaglowek((m[1] || m[2] || "").trim()).replace(/^['"]+|['"]+$/g, "").trim();
+    if (adres) wynik.push({ adres, nazwa: nazwa && nazwa.toLowerCase() !== adres ? nazwa : "" });
+  }
+  return wynik;
+}
+
+// Skanuje wysłane i odebrane (najnowsze `limit` z każdej grupy przy pierwszym skanie, potem tylko nowe) i dopisuje do bazy.
+// Zwraca liczbę przeczytanych wiadomości. W razie błędu API nic nie zapisuje (baza zostaje bez zmian).
+async function skanujAdresy(konto, baza, { limit = 250, postep } = {}) {
+  const stary = baza[konto.opis.id] || { po: 0, adresy: {} };
+  const wpis = { po: stary.po || 0, adresy: JSON.parse(JSON.stringify(stary.adresy || {})) };
+  const wlasny = String(konto.opis.email || "").toLowerCase();
+  let przeczytane = 0, maxData = wpis.po;
+  for (const [etykieta, wysylane] of [["SENT", true], ["INBOX", false]]) {
+    const ids = []; let token = null;
+    while (ids.length < limit) {
+      const par = new URLSearchParams({ maxResults: String(Math.min(100, limit - ids.length)), labelIds: etykieta });
+      if (wpis.po) par.set("q", "after:" + wpis.po);
+      if (token) par.set("pageToken", token);
+      const l = await konto.api("messages?" + par.toString());
+      for (const m of l.messages || []) ids.push(m.id);
+      token = l.nextPageToken;
+      if (!token) break;
+    }
+    await rownolegle(ids, 4, async (id) => {
+      let m;
+      try { m = await konto.api("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc"); }
+      catch (e) { if (e.status === 404) return; throw e; }
+      const h = {};
+      for (const x of (m.payload && m.payload.headers) || []) h[x.name.toLowerCase()] = x.value;
+      const t = Number(m.internalDate) || 0;
+      if (Math.floor(t / 1000) > maxData) maxData = Math.floor(t / 1000);
+      const lista = wysylane ? adresyZNaglowka(h.to).concat(adresyZNaglowka(h.cc)) : adresyZNaglowka(h.from);
+      for (const a of lista) {
+        if (a.adres === wlasny) continue;
+        const e = wpis.adresy[a.adres] || (wpis.adresy[a.adres] = { n: "", w: 0, o: 0, t: 0 });
+        if (a.nazwa && (!e.n || t >= e.t)) e.n = a.nazwa;
+        if (wysylane) e.w++; else e.o++;
+        if (t > e.t) e.t = t;
+      }
+      przeczytane++;
+      if (postep) postep(przeczytane);
+    });
+  }
+  wpis.po = maxData ? maxData + 1 : wpis.po;
+  baza[konto.opis.id] = wpis;
+  zapiszAdresy(baza);
+  return przeczytane;
+}
+
+// Podpowiedzi dla wpisanego fragmentu: najpierw te, które zaczynają się od wpisanego tekstu (imię, nazwisko albo adres),
+// potem zawierające go; w obrębie grup najczęściej używane (wysłane liczą się potrójnie) i najświeższe.
+function szukajAdresow(baza, fragment, { preferuj, ile = 8 } = {}) {
+  const f = String(fragment || "").trim().toLowerCase();
+  if (!f) return [];
+  const wszystkie = new Map();
+  for (const [kid, wpis] of Object.entries(baza || {})) {
+    for (const [adres, e] of Object.entries((wpis && wpis.adresy) || {})) {
+      const x = wszystkie.get(adres) || { adres, nazwa: "", w: 0, o: 0, t: 0, konto: kid };
+      if (e.n && (!x.nazwa || e.t >= x.t)) x.nazwa = e.n;
+      x.w += e.w; x.o += e.o; if (e.t > x.t) x.t = e.t;
+      if (kid === preferuj) x.konto = kid;
+      wszystkie.set(adres, x);
+    }
+  }
+  const wyniki = [];
+  for (const x of wszystkie.values()) {
+    const nazwa = x.nazwa.toLowerCase();
+    const slowa = nazwa.split(/[\s,.;-]+/).filter(Boolean);
+    const loc = x.adres.split("@")[0];
+    let ranga = 0;
+    if (nazwa.startsWith(f) || x.adres.startsWith(f) || slowa.some((s) => s.startsWith(f)) || loc.startsWith(f)) ranga = 2;
+    else if (nazwa.includes(f) || x.adres.includes(f)) ranga = 1;
+    if (!ranga) continue;
+    const automat = /(^|[._-])(no-?reply|do-?not-?reply|mailer-daemon|notifications?|newsletter)([._-]|@)/.test(x.adres);
+    const wynik = ranga * 1000 + Math.min(x.w * 3 + x.o, 400) + x.t / 1e13 - (automat && !x.w ? 600 : 0);
+    wyniki.push(Object.assign({ wynik }, x));
+  }
+  wyniki.sort((a, b) => b.wynik - a.wynik);
+  return wyniki.slice(0, ile);
+}
+
+module.exports = { wczytajAdresy, zapiszAdresy, skanujAdresy, szukajAdresow, adresyZNaglowka, PLIK_ADRESOW, czesciZalacznikow, zalacznikiZPlikow, b64wiersze, zapewnijFiltry, usunFiltryWpisu, wypiszZNewslettera, wzorceKonta, normalizujWzorzec, Konto, zaloguj, wczytajKonfig, zapiszKonfig, PLIK_KONFIG, nadawca, dekoduj, rownolegle, zadanie, SCOPE };
