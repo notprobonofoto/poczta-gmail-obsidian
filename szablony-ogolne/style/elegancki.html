@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>{{TEMAT}}</title>
+</head>
+<body style="margin:0;padding:0;background:#e9e9ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e9e9ec;">
+<tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:640px;max-width:100%;background:#ffffff;border-radius:6px;border:1px solid #d4d4da;">
+
+    <!-- ciemny nagłówek, logo na białej płytce (działa z każdym logo) -->
+    <tr><td style="background:{{KOLOR}};border-radius:5px 5px 0 0;padding:30px 44px 26px 44px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td align="left" valign="middle">
+          <!--LOGO--><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#ffffff;border-radius:6px;padding:10px 14px;"><img src="cid:logo" width="170" alt="{{FIRMA}}" style="display:block;border:0;width:170px;max-width:100%;height:auto;"></td></tr></table><!--/LOGO-->
+          <!--NOLOGO--><div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;letter-spacing:4px;color:#ffffff;text-transform:uppercase;">{{FIRMA}}</div><!--/NOLOGO-->
+        </td>
+        <!--ETYKIETA--><td align="right" valign="middle" style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;color:{{KOLOR2}};text-transform:uppercase;line-height:1.7;">{{ETYKIETA}}</td><!--/ETYKIETA-->
+      </tr></table>
+    </td></tr>
+    <tr><td style="height:3px;line-height:3px;font-size:0;background:{{KOLOR2}};">&nbsp;</td></tr>
+
+    <!-- treść -->
+    <tr><td style="padding:38px 44px 8px 44px;font-family:Georgia,'Times New Roman',serif;color:#2b3345;">
+      <div style="font-size:28px;line-height:1.25;color:{{KOLOR}};font-weight:bold;margin:0 0 22px 0;">{{TEMAT}}</div>
+      <div style="font-size:16px;line-height:1.75;color:#2b3345;">
+        {{TRESC}}
+      </div>
+      <!--PODS--><div style="margin:8px 0 14px 0;padding:16px 20px;border:1px solid {{KOLOR2}};background:{{TLO}};font-size:15px;line-height:1.6;color:#2b3345;"><strong style="color:{{KOLOR}};letter-spacing:1px;text-transform:uppercase;font-size:12px;">Podsumowanie</strong><br>{{PODSUMOWANIE}}</div><!--/PODS-->
+    </td></tr>
+
+    <!-- podpis -->
+    <tr><td style="padding:22px 44px 28px 44px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {{KOLOR2}};">
+        <tr><td style="padding-top:24px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <!--FOTO--><td valign="middle" style="padding-right:22px;"><img src="cid:foto" width="96" height="96" alt="" style="display:block;border:0;width:96px;height:96px;border-radius:48px;"></td><!--/FOTO-->
+            <td valign="middle" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.65;color:#2b3345;">
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:bold;color:{{KOLOR}};">{{IMIE}}</div>
+              <!--STANOWISKO--><div style="color:#6b7385;letter-spacing:0.5px;">{{STANOWISKO}}</div><!--/STANOWISKO-->
+              <!--FIRMA--><div style="color:#6b7385;margin-bottom:6px;">{{FIRMA}}</div><!--/FIRMA-->
+              <!--TELEFON--><div><img src="cid:ic-tel" width="16" height="16" alt="" style="display:inline-block;vertical-align:-3px;border:0;width:16px;height:16px;margin-right:9px;"><a href="tel:{{TELURL}}" style="color:#2b3345;text-decoration:none;">{{TELEFON}}</a></div><!--/TELEFON-->
+              <!--EMAIL--><div><img src="cid:ic-mail" width="16" height="16" alt="" style="display:inline-block;vertical-align:-3px;border:0;width:16px;height:16px;margin-right:9px;"><a href="mailto:{{EMAIL}}" style="color:#2b3345;text-decoration:none;">{{EMAIL}}</a></div><!--/EMAIL-->
+              <!--WWW--><div><img src="cid:ic-www" width="16" height="16" alt="" style="display:inline-block;vertical-align:-3px;border:0;width:16px;height:16px;margin-right:9px;"><a href="{{WWWURL}}" style="color:{{KOLOR}};text-decoration:none;font-weight:bold;">{{WWW}}</a></div><!--/WWW-->
+            </td>
+          </tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+
+    <!-- ciemna stopka -->
+    <tr><td align="center" style="background:{{KOLOR}};border-radius:0 0 5px 5px;padding:15px 44px;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;color:{{KOLOR2}};text-transform:uppercase;">
+      <!--WWW--><a href="{{WWWURL}}" style="color:{{KOLOR2}};text-decoration:none;">{{WWW}}</a><!--/WWW-->
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

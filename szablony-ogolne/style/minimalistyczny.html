@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>{{TEMAT}}</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;">
+<tr><td align="center" style="padding:36px 16px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background:#ffffff;">
+
+    <!-- etykieta i temat, bez ramek -->
+    <tr><td style="font-family:Helvetica,Arial,sans-serif;color:#222222;">
+      <!--ETYKIETA--><div style="font-size:11px;letter-spacing:3px;color:{{KOLOR}};text-transform:uppercase;margin:0 0 12px 0;">{{ETYKIETA}}</div><!--/ETYKIETA-->
+      <div style="font-size:23px;line-height:1.35;color:#111111;font-weight:normal;margin:0 0 24px 0;">{{TEMAT}}</div>
+      <div style="font-size:15px;line-height:1.75;color:#333333;">
+        {{TRESC}}
+      </div>
+      <!--PODS--><div style="margin:6px 0 10px 0;padding:0 0 0 16px;border-left:2px solid {{KOLOR}};font-size:14px;line-height:1.65;color:#555555;">{{PODSUMOWANIE}}</div><!--/PODS-->
+    </td></tr>
+
+    <!-- podpis: cienka linia, sam tekst -->
+    <tr><td style="padding-top:28px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="48" style="border-top:2px solid {{KOLOR}};font-size:0;line-height:0;">&nbsp;</td>
+        <td style="font-size:0;line-height:0;">&nbsp;</td>
+      </tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;"><tr>
+        <!--FOTO--><td valign="top" style="padding-right:16px;"><img src="cid:foto" width="56" height="56" alt="" style="display:block;border:0;width:56px;height:56px;border-radius:28px;"></td><!--/FOTO-->
+        <td valign="top" style="font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:1.65;color:#555555;">
+          <div style="font-size:15px;color:#111111;font-weight:bold;">{{IMIE}}</div>
+          <!--STANOWISKO--><div>{{STANOWISKO}}</div><!--/STANOWISKO-->
+          <!--FIRMA--><div style="margin-bottom:4px;">{{FIRMA}}</div><!--/FIRMA-->
+          <!--TELEFON--><div><img src="cid:ic-tel" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;border:0;width:14px;height:14px;margin-right:8px;"><a href="tel:{{TELURL}}" style="color:#555555;text-decoration:none;">{{TELEFON}}</a></div><!--/TELEFON-->
+          <!--EMAIL--><div><img src="cid:ic-mail" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;border:0;width:14px;height:14px;margin-right:8px;"><a href="mailto:{{EMAIL}}" style="color:#555555;text-decoration:none;">{{EMAIL}}</a></div><!--/EMAIL-->
+          <!--WWW--><div><img src="cid:ic-www" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;border:0;width:14px;height:14px;margin-right:8px;"><a href="{{WWWURL}}" style="color:{{KOLOR}};text-decoration:none;">{{WWW}}</a></div><!--/WWW-->
+        </td>
+      </tr></table>
+      <!--LOGO--><div style="padding-top:20px;"><img src="cid:logo" width="110" alt="{{FIRMA}}" style="display:block;border:0;width:110px;max-width:100%;height:auto;"></div><!--/LOGO-->
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

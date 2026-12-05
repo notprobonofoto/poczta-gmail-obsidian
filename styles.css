@@ -1,0 +1,122 @@
+.poczta { display: flex; flex-direction: column; height: 100%; padding: 0; outline: none; }
+.poczta .pg-gora { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--background-modifier-border); flex-wrap: wrap; }
+.poczta .pg-chipy { display: flex; gap: 4px; }
+.poczta .pg-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 14px; font-size: 0.85em; cursor: pointer; }
+.poczta .pg-chip-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+.poczta .pg-szukaj { flex: 1; min-width: 160px; }
+.poczta .pg-btn { display: inline-flex; align-items: center; justify-content: center; height: 28px; min-width: 30px; padding: 0 6px; cursor: pointer; border-radius: 6px; }
+.poczta .pg-btn-tekst { gap: 5px; padding: 0 10px; font-size: 0.85em; }
+.poczta .pg-btn-usun.pg-btn-gotowy { background: var(--color-red); color: #fff; }
+.poczta .pg-kreci svg { animation: pg-obrot 1s linear infinite; }
+@keyframes pg-obrot { to { transform: rotate(360deg); } }
+
+.poczta .pg-ramka { display: flex; flex: 1; min-height: 0; }
+.poczta .pg-lista { width: 42%; min-width: 280px; max-width: 520px; overflow-y: auto; border-right: 1px solid var(--background-modifier-border); }
+.poczta .pg-czytnik { flex: 1; overflow-y: auto; padding: 12px 16px; min-width: 0; }
+
+.poczta .pg-wiersz { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--background-modifier-border); }
+.poczta .pg-wiersz:hover { background: var(--background-modifier-hover); }
+.poczta .pg-aktywny { background: var(--background-modifier-active-hover); }
+.poczta .pg-nowa .pg-od, .poczta .pg-nowa .pg-temat { font-weight: 700; }
+.poczta .pg-tresc { flex: 1; min-width: 0; }
+.poczta .pg-l1, .poczta .pg-l2 { display: flex; gap: 6px; }
+.poczta .pg-od { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9em; }
+.poczta .pg-data { color: var(--text-muted); font-size: 0.75em; flex: none; }
+.poczta .pg-l2 { font-size: 0.82em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.poczta .pg-temat { color: var(--text-normal); flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.poczta .pg-fragment { overflow: hidden; text-overflow: ellipsis; }
+.poczta .pg-kropka { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.poczta .pg-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; width: 28px; height: 28px; padding: 0; align-items: center; justify-content: center; background: var(--background-primary); color: var(--color-red); border-radius: 6px; cursor: pointer; box-shadow: 0 0 0 1px var(--background-modifier-border); }
+.poczta .pg-wiersz:hover .pg-x { display: inline-flex; }
+.poczta .pg-wiecej { display: block; margin: 10px auto; }
+
+.poczta .pg-pusto { padding: 24px 16px; color: var(--text-muted); text-align: center; }
+.poczta .pg-blad { margin: 8px; padding: 8px 10px; border-radius: 6px; font-size: 0.85em; background: rgba(224, 82, 82, 0.15); border: 1px solid rgba(224, 82, 82, 0.5); }
+.poczta .pg-baner { margin: 8px 0; padding: 6px 10px; border-radius: 6px; font-size: 0.85em; background: var(--background-modifier-hover); display: flex; gap: 10px; align-items: center; }
+
+.poczta .pg-czyt-temat { font-size: 1.25em; font-weight: 600; margin-bottom: 6px; }
+.poczta .pg-czyt-meta { font-size: 0.82em; color: var(--text-muted); margin-bottom: 2px; overflow-wrap: anywhere; }
+.poczta .pg-czyt-od { color: var(--text-normal); }
+.poczta .pg-czyt-akcje { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.poczta .pg-czyt-tresc { margin-top: 8px; }
+.poczta .pg-tekst { white-space: pre-wrap; font-family: var(--font-text); }
+.poczta .pg-zal { margin-top: 12px; font-size: 0.82em; color: var(--text-muted); }
+.poczta .pg-x-cz { right: 42px; color: var(--text-muted); }
+
+/* wąski panel (prawy pasek): lista albo czytnik */
+.poczta.pg-waski .pg-ramka { display: block; overflow-y: auto; }
+.poczta.pg-waski .pg-lista { width: 100%; max-width: none; min-width: 0; border-right: none; overflow: visible; }
+.poczta.pg-waski .pg-czytnik { display: none; padding: 8px 10px; }
+.poczta.pg-waski.pg-czytanie .pg-lista { display: none; }
+.poczta.pg-waski.pg-czytanie .pg-czytnik { display: block; }
+.poczta .pg-wroc { display: none; margin-bottom: 8px; }
+.poczta.pg-waski .pg-wroc { display: inline-flex; }
+.poczta.pg-waski .pg-szukaj { min-width: 100px; }
+.poczta.pg-waski .pg-fragment { display: none; }
+
+/* karta Mail w głównym oknie */
+.poczta.pg-mail { overflow-y: auto; }
+.poczta .pg-czytnik-pelny { max-width: 960px; margin: 0 auto; padding: 18px 22px; }
+.poczta .pg-btn-cta { background: var(--interactive-accent); color: var(--text-on-accent); }
+.poczta .pg-dzial { margin: 14px 10px 4px; font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.poczta .pg-opis { margin: 4px 10px 8px; font-size: 0.82em; color: var(--text-muted); }
+.poczta .pg-dodaj { display: flex; gap: 6px; padding: 8px 10px; }
+.poczta .pg-odp-miejsce { margin-top: 18px; border-top: 1px solid var(--background-modifier-border); padding-top: 6px; }
+.poczta .pg-odp-miejsce .pg-dzial, .poczta .pg-odp-miejsce .pg-opis { margin-left: 0; }
+.poczta .pg-odp-wiersz { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.poczta .pg-odp-wiersz span { width: 50px; color: var(--text-muted); font-size: 0.85em; }
+.poczta .pg-odp-wiersz input { flex: 1; }
+.poczta .pg-odp-tekst { width: 100%; margin: 8px 0; resize: vertical; font-family: var(--font-text); }
+.poczta .pg-odp-instr { background: var(--background-secondary); }
+.poczta .pg-czytnik > .pg-czytnik-pelny { padding: 4px 8px; }
+
+/* foldery, gwiazdka, odkładanie, załączniki, streszczenie po najechaniu */
+.poczta .pg-folder { max-width: 130px; }
+.poczta .pg-x-zg { right: 76px; color: var(--text-muted); }
+.poczta .pg-gw { display: inline-flex; width: 16px; height: 16px; flex: none; color: var(--text-faint); cursor: pointer; opacity: 0.45; }
+.poczta .pg-gw svg { width: 14px; height: 14px; }
+.poczta .pg-gw:hover { opacity: 1; color: var(--color-yellow); }
+.poczta .pg-gw-on { opacity: 1; color: var(--color-yellow); }
+.poczta .pg-gw-on svg { fill: var(--color-yellow); }
+.pg-popup { position: fixed; z-index: 9999; max-width: 320px; padding: 8px 11px; border-radius: 8px; font-size: 0.85em; line-height: 1.4; background: var(--background-primary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.poczta .pg-zal-wiersz { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 0.88em; }
+.poczta .pg-zal-ikona { display: inline-flex; width: 14px; color: var(--text-muted); }
+.poczta .pg-zal-nazwa { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poczta .pg-zal-rozmiar { color: var(--text-muted); font-size: 0.85em; }
+.poczta .pg-zal .pg-dzial { margin-left: 0; }
+
+/* pasek poleceń i historia */
+.poczta .pg-cmd { border-top: 1px solid var(--background-modifier-border); padding: 6px 10px 8px; background: var(--background-secondary); }
+.poczta .pg-cmd-odp { min-height: 0; margin-bottom: 4px; font-size: 0.88em; line-height: 1.35; color: var(--text-normal); }
+.poczta .pg-cmd-odp:empty { display: none; }
+.poczta .pg-cmd-praca { color: var(--text-muted); font-style: italic; }
+.poczta .pg-cmd-blad { color: var(--color-red); }
+.poczta .pg-cmd-wiersz { display: flex; gap: 6px; }
+.poczta .pg-cmd-pole { flex: 1; min-width: 0; }
+.poczta .pg-hist-dzien { margin: 14px 10px 4px; font-size: 0.75em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); }
+.poczta .pg-hist-ja { margin: 8px 10px 2px 40px; padding: 6px 10px; border-radius: 10px 10px 2px 10px; background: var(--interactive-accent); color: var(--text-on-accent); font-size: 0.88em; }
+.poczta .pg-hist-czas { opacity: 0.7; font-size: 0.8em; }
+.poczta .pg-hist-asy { margin: 2px 40px 6px 10px; padding: 6px 10px; border-radius: 10px 10px 10px 2px; background: var(--background-modifier-hover); font-size: 0.88em; }
+.poczta .pg-hist-blad { color: var(--color-red); }
+
+.poczta .pg-zal-podglad { margin: 4px 0 8px 22px; }
+.poczta .pg-zal-obraz { max-width: 100%; max-height: 260px; border-radius: 6px; cursor: pointer; background: #fff; }
+
+/* Układ "nadawcy": drzewo jak w eksploratorze plików */
+.poczta .pg-nad { gap: 6px; font-weight: 500; }
+.poczta .pg-chev, .poczta .pg-nad-ik { display: inline-flex; flex: none; color: var(--text-muted); }
+.poczta .pg-nad-ik { color: var(--interactive-accent); }
+.poczta .pg-licznik { flex: none; font-size: 0.72em; padding: 0 7px; border-radius: 10px; background: var(--background-modifier-hover); color: var(--text-muted); }
+.poczta .pg-licznik-nowe { background: var(--interactive-accent); color: var(--text-on-accent); }
+.poczta .pg-nad-dzieci { margin-left: 18px; border-left: 2px solid var(--background-modifier-border); }
+.poczta .pg-sort { max-width: 170px; }
+.poczta .pg-btn-gotowy { background: var(--interactive-accent); color: var(--text-on-accent); }
+
+/* Kolejka do przejrzenia */
+.poczta .pg-kol-gora { display: flex; align-items: center; gap: 4px; padding: 6px 10px; background: var(--background-modifier-hover); border-bottom: 1px solid var(--background-modifier-border); position: sticky; top: 0; z-index: 2; }
+.poczta .pg-kol-tytul { flex: 1; min-width: 0; font-weight: 600; font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Załączniki w formularzu odpowiedzi */
+.poczta .pg-zal-odp { margin: 6px 0; }
+.poczta .pg-zal-odp-wiersz { display: flex; align-items: center; gap: 6px; padding: 3px 8px; margin-bottom: 3px; border-radius: 6px; background: var(--background-modifier-hover); font-size: 0.85em; }
+.poczta .pg-zal-odp-wiersz span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

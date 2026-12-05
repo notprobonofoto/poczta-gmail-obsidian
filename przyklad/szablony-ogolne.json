@@ -1,0 +1,18 @@
+{
+  "moja-firma": {
+    "konto": "Prywatne",
+    "styl": "klasyczny",
+    "kolor": "granat",
+    "profil": {
+      "imie": "Imię Nazwisko",
+      "stanowisko": "Stanowisko",
+      "firma": "Nazwa firmy",
+      "telefon": "+48 000 000 000",
+      "email": "adres@twojafirma.pl",
+      "www": "twojafirma.pl"
+    },
+    "logo": "folder/logo.png",
+    "foto": "folder/zdjecie.jpg",
+    "nadawca": "Imię Nazwisko"
+  }
+}

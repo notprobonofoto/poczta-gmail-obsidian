@@ -1,0 +1,9 @@
+{
+  "id": "poczta-gmail",
+  "name": "Poczta Gmail",
+  "version": "1.2.0",
+  "minAppVersion": "1.4.11",
+  "description": "Gmail w Obsidianie: wiele skrzynek, czytanie, szybkie sprzątanie do Kosza z cofnięciem, układ według nadawców, kolejka maili do przejrzenia, szablony maili z logo i załącznikami oraz asystent Claude w pasku rozmowy.",
+  "author": "Grzegorz Witt",
+  "isDesktopOnly": true
+}

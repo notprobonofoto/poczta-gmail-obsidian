@@ -1,0 +1,9 @@
+{
+  "granat":  { "nazwa": "Granat",  "kolor": "#14284b", "kolor2": "#c9a45c", "tlo": "#eef1f7" },
+  "niebieski": { "nazwa": "Niebieski", "kolor": "#1f5fbf", "kolor2": "#9cc2f2", "tlo": "#edf3fc" },
+  "zielen":  { "nazwa": "Zieleń",  "kolor": "#1f6b4a", "kolor2": "#a5d3bb", "tlo": "#edf6f1" },
+  "bordo":   { "nazwa": "Bordo",   "kolor": "#7a1f3a", "kolor2": "#e3b4c1", "tlo": "#f8eef1" },
+  "zloty":   { "nazwa": "Złoty",   "kolor": "#8f6a12", "kolor2": "#ecd48f", "tlo": "#faf5e6" },
+  "grafit":  { "nazwa": "Grafit",  "kolor": "#2b2f36", "kolor2": "#b9bfc9", "tlo": "#f1f2f4" },
+  "fiolet":  { "nazwa": "Fiolet",  "kolor": "#5b2a86", "kolor2": "#cdb2ea", "tlo": "#f3eefa" }
+}

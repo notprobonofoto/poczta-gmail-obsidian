@@ -1,0 +1,12 @@
+{
+  "moja-firma": {
+    "konto": "Prywatne",
+    "katalog": "folder-z-szablonem",
+    "obrazki": [
+      { "cid": "logo", "plik": "zasoby/logo.png", "typ": "image/png" },
+      { "cid": "foto", "plik": "zasoby/zdjecie.jpg", "typ": "image/jpeg" }
+    ],
+    "podpis": "Imię Nazwisko\nStanowisko\n+48 000 000 000\nmojafirma.pl",
+    "nadawca": "Imię Nazwisko"
+  }
+}
